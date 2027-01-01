@@ -26,6 +26,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aistudio.occollection.core.jelly.JellyButton
 import com.aistudio.occollection.core.jelly.JellyPalette
+import com.aistudio.occollection.core.model.CustomShimejiIdleAction
 import com.aistudio.occollection.core.model.OcOutfitConfig
 import com.aistudio.occollection.core.model.ShimejiSettings
 import com.aistudio.occollection.core.model.SingingPetSettings
@@ -58,6 +59,7 @@ fun rememberDesktopOverlayController(
     singingSettings: SingingPetSettings,
     activeOcId: String,
     outfit: OcOutfitConfig,
+    customIdleActions: List<CustomShimejiIdleAction> = emptyList(),
     onPermissionResultMessage: (String) -> Unit,
 ): DesktopOverlayController {
     val context = LocalContext.current
@@ -88,7 +90,7 @@ fun rememberDesktopOverlayController(
             overlayGranted = granted
             if (granted) {
                 if (settings.enabled) {
-                    ShimejiDesktopService.startOrUpdate(context, settings.copy(enabled = true))
+                    ShimejiDesktopService.startOrUpdate(context, settings.copy(enabled = true), customIdleActions = customIdleActions)
                 }
                 if (singingSettings.enabled) {
                     SingingPetDesktopService.startOrUpdate(context, singingSettings.copy(enabled = true), activeOcId, outfit)
@@ -111,7 +113,7 @@ fun rememberDesktopOverlayController(
             } else {
                 overlayGranted = true
                 if (settings.enabled) {
-                    ShimejiDesktopService.startOrUpdate(context, settings.copy(enabled = true))
+                    ShimejiDesktopService.startOrUpdate(context, settings.copy(enabled = true), customIdleActions = customIdleActions)
                 }
                 if (singingSettings.enabled) {
                     SingingPetDesktopService.startOrUpdate(context, singingSettings.copy(enabled = true), activeOcId, outfit)
@@ -119,7 +121,7 @@ fun rememberDesktopOverlayController(
             }
         }
 
-    DisposableEffect(lifecycleOwner, settings, singingSettings, activeOcId, outfit) {
+    DisposableEffect(lifecycleOwner, settings, singingSettings, activeOcId, outfit, customIdleActions) {
         val observer =
             LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_RESUME) {
@@ -127,7 +129,7 @@ fun rememberDesktopOverlayController(
                     overlayGranted = granted
                     audioSpectrumGranted = hasRecordAudioPermission(context)
                     if (granted && settings.enabled) {
-                        ShimejiDesktopService.startOrUpdate(context, settings)
+                        ShimejiDesktopService.startOrUpdate(context, settings, customIdleActions = customIdleActions)
                     } else if (!settings.enabled) {
                         ShimejiDesktopService.stop(context)
                     }
@@ -186,14 +188,14 @@ fun rememberDesktopOverlayController(
         )
     }
 
-    return remember(overlayGranted, audioSpectrumGranted, settings, singingSettings, activeOcId, outfit) {
+    return remember(overlayGranted, audioSpectrumGranted, settings, singingSettings, activeOcId, outfit, customIdleActions) {
         DesktopOverlayController(
             hasOverlayPermission = overlayGranted,
             hasAudioSpectrumPermission = audioSpectrumGranted,
             requestEnableDesktopPet = {
                 if (hasDesktopOverlayPermission(context)) {
                     overlayGranted = true
-                    ShimejiDesktopService.startOrUpdate(context, settings.copy(enabled = true))
+                    ShimejiDesktopService.startOrUpdate(context, settings.copy(enabled = true), customIdleActions = customIdleActions)
                     onPermissionResultMessage("Shimeji 桌宠已发送到手机桌面！")
                 } else {
                     showExplainDialog = true
@@ -218,7 +220,12 @@ fun rememberDesktopOverlayController(
             },
             syncDesktopPet = { nextSettings, reloadAssets ->
                 if (nextSettings.enabled && hasDesktopOverlayPermission(context)) {
-                    ShimejiDesktopService.startOrUpdate(context, nextSettings, reloadAssets = reloadAssets)
+                    ShimejiDesktopService.startOrUpdate(
+                        context = context,
+                        settings = nextSettings,
+                        reloadAssets = reloadAssets,
+                        customIdleActions = customIdleActions,
+                    )
                 } else {
                     ShimejiDesktopService.stop(context)
                 }

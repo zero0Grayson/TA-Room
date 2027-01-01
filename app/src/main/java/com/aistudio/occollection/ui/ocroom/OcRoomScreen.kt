@@ -13,14 +13,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -39,14 +38,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Checkroom
-import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,14 +63,18 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
@@ -81,13 +84,13 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aistudio.occollection.core.jelly.OcArtImage
 import com.aistudio.occollection.core.juice.JuiceCanvasOverlay
 import com.aistudio.occollection.core.juice.JuiceParticleKind
 import com.aistudio.occollection.core.juice.rememberJuiceController
@@ -107,6 +110,7 @@ import com.aistudio.occollection.shimeji.VowelShape
 import com.example.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -119,18 +123,87 @@ private object CottageColors {
     val InkSecondary = Color(0xFF647087)
     val AccentPink = Color(0xFFFF6B97)
     val HeroAmber = Color(0xFFFFDC66)
+    val WoodPlankLight = Color(0xFFEBD0AC)
+    val WoodPlankMid = Color(0xFFDFBE93)
+    val WoodTrim = Color(0xFFA9744F)
+    val Baseboard = Color(0xFFC59369)
 }
 
+private data class RoomFurnitureSpec(
+    val id: String,
+    val label: String,
+    val drawableRes: Int,
+    val worldXFrac: Float,
+    val worldYFrac: Float,
+    val walkXFrac: Float,
+    val walkYFrac: Float,
+    val sizeRatioOfStage: Float,
+)
+
+private val RoomFurnitureObjects =
+    listOf(
+        RoomFurnitureSpec(
+            id = "bed",
+            label = "温馨双人床",
+            drawableRes = R.drawable.img_room_pet_cushion,
+            worldXFrac = 0.20f,
+            worldYFrac = 0.42f,
+            walkXFrac = 0.22f,
+            walkYFrac = 0.58f,
+            sizeRatioOfStage = 0.30f,
+        ),
+        RoomFurnitureSpec(
+            id = "wardrobe",
+            label = "衣柜",
+            drawableRes = R.drawable.img_room_wardrobe,
+            worldXFrac = 0.45f,
+            worldYFrac = 0.40f,
+            walkXFrac = 0.45f,
+            walkYFrac = 0.58f,
+            sizeRatioOfStage = 0.32f,
+        ),
+        RoomFurnitureSpec(
+            id = "computer",
+            label = "电脑桌",
+            drawableRes = R.drawable.img_room_computer,
+            worldXFrac = 0.75f,
+            worldYFrac = 0.42f,
+            walkXFrac = 0.73f,
+            walkYFrac = 0.58f,
+            sizeRatioOfStage = 0.34f,
+        ),
+        RoomFurnitureSpec(
+            id = "snacks",
+            label = "零食盘",
+            drawableRes = R.drawable.img_room_snacks,
+            worldXFrac = 0.35f,
+            worldYFrac = 0.72f,
+            walkXFrac = 0.35f,
+            walkYFrac = 0.72f,
+            sizeRatioOfStage = 0.22f,
+        ),
+        RoomFurnitureSpec(
+            id = "pet_bed",
+            label = "宠物窝",
+            drawableRes = R.drawable.img_room_pet_cushion,
+            worldXFrac = 0.65f,
+            worldYFrac = 0.72f,
+            walkXFrac = 0.65f,
+            walkYFrac = 0.72f,
+            sizeRatioOfStage = 0.24f,
+        ),
+    )
+
+private const val WORLD_SCALE_X = 1.78f
+private const val WORLD_SCALE_Y = 1.34f
+
 /**
- * Immersive Interactive OC Room — ONLY primary home destination of the app:
- * - No bottom navigation bar and no bottom menu buttons.
- * - Top bar: level/profile pill, Star Token counter, and Gear Settings button.
- * - Interactive stage objects:
- *   1. Table Snacks (tap -> OC walks over and eats; OR drag directly onto OC to feed)
- *   2. Desk Computer (tap -> 2x3 paginated 6-game-per-page Game Picker)
- *   3. Wardrobe (tap -> Dressing Room with real SingingPetSpriteRepository + bouncy beast ears)
- *   4. Exchange Stand (tap -> Star Token shop for outfits and table snacks)
- * - Tap floor anywhere to walk there (`点哪走哪`), tap OC for squash-and-stretch + custom quotes.
+ * Interactive Stardew-style OC Room:
+ * - Centered 1:1 square viewport showing a larger scrollable room world with smooth camera tracking
+ * - Pure transparent furniture sprites inside the room (computer, wardrobe, pet cushion shop, snacks)
+ * - Above square: Mood + Satiety + "Shimeji小人 / 换装小人" toggle
+ * - Above OC's head: Floating dialogue speech bubble
+ * - Below square: 360-degree draggable directional wheel (`方向转盘`) + clean `◀ name ▶` role switcher
  */
 @Composable
 fun OcRoomScreen(
@@ -159,12 +232,20 @@ fun OcRoomScreen(
             ShimejiRoleIds.ROLE_A
         }
     val activeOc = allCharacters.find { it.id == stageRoleId } ?: allCharacters.first()
+    val currentRoleIndex = allCharacters.indexOfFirst { it.id == stageRoleId }.coerceAtLeast(0)
+
+    val isSingingStyle = room.roomMascotStyle == "singing"
 
     var showComputerModal by remember { mutableStateOf(false) }
     var showShopModal by remember { mutableStateOf(false) }
+    var showBedModal by remember { mutableStateOf(false) }
+    var showWindowModal by remember { mutableStateOf(false) }
+    var showDisplayModal by remember { mutableStateOf(false) }
+    var showFishTankModal by remember { mutableStateOf(false) }
+    var showStorageModal by remember { mutableStateOf(false) }
+    var showPetsModal by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showStarDialog by remember { mutableStateOf(false) }
-    var showLiveSingingMode by remember { mutableStateOf(false) }
 
     val frameRepo =
         remember(context, stageRoleId, assetRefreshTick) {
@@ -186,6 +267,9 @@ fun OcRoomScreen(
     var stageSize by remember { mutableStateOf(IntSize.Zero) }
 
     var mascot by remember { mutableStateOf(LivingRoomMascotState()) }
+    var joystickDir by remember { mutableStateOf(Offset.Zero) }
+    var camX by remember { mutableFloatStateOf(0f) }
+    var camY by remember { mutableFloatStateOf(0f) }
     var activeVowel by remember { mutableStateOf(VowelShape.CLOSED) }
     var singIntensity by remember { mutableFloatStateOf(0f) }
 
@@ -206,8 +290,7 @@ fun OcRoomScreen(
         label = "breathScale",
     )
 
-    // Optional live music lip-sync when user switches room character to Singing mode & turns on vocal sync
-    val singingCaptureActive = showLiveSingingMode && room.roomSingingEnabled
+    val singingCaptureActive = isSingingStyle && room.roomSingingEnabled
     DisposableEffect(singingCaptureActive) {
         if (singingCaptureActive) {
             SharedLipSyncHub.acquire(context)
@@ -229,6 +312,13 @@ fun OcRoomScreen(
         }
     val latestCustomIdleIds by rememberUpdatedState(customIdleIds)
     val latestSingingCapture by rememberUpdatedState(singingCaptureActive)
+    val latestJoystick by rememberUpdatedState(joystickDir)
+    val tableSnacks =
+        remember(room.activeTableSnackIds) {
+            room.activeTableSnackIds.mapNotNull { id -> GameRegistry.roomSnackCatalog.find { it.id == id } }
+                .ifEmpty { listOf(GameRegistry.roomSnackCatalog.first()) }
+        }
+    val latestTableSnacks by rememberUpdatedState(tableSnacks)
 
     fun triggerOcReaction(
         dialogueText: String? = null,
@@ -247,11 +337,15 @@ fun OcRoomScreen(
             launch { squashX.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = 480f)) }
             launch { squashY.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = 480f)) }
         }
+        val stW = stageSize.width.toFloat().coerceAtLeast(1f)
+        val stH = stageSize.height.toFloat().coerceAtLeast(1f)
+        val wW = stW * WORLD_SCALE_X
+        val wH = stH * WORLD_SCALE_Y
         val spawnPos =
             tapRootPos?.let { it - rootOffset }
                 ?: Offset(
-                    x = stageOrigin.x - rootOffset.x + stageSize.width * mascot.xFrac,
-                    y = stageOrigin.y - rootOffset.y + stageSize.height * (mascot.yFrac - 0.14f),
+                    x = stageOrigin.x - rootOffset.x + (wW * mascot.xFrac - camX),
+                    y = stageOrigin.y - rootOffset.y + (wH * mascot.yFrac - camY - stH * 0.14f),
                 )
         juice.spawnParticles(
             x = spawnPos.x,
@@ -292,21 +386,66 @@ fun OcRoomScreen(
         )
     }
 
-    // 60fps autonomous behavior + table snack arrival check
+    fun openFurnitureAction(furnitureId: String) {
+        onPlayJellyClick()
+        when (furnitureId) {
+            "bed" -> showBedModal = true
+            "wardrobe" -> onOpenWardrobe()
+            "window" -> showWindowModal = true
+            "fish_tank" -> showFishTankModal = true
+            "shop" -> showShopModal = true
+            "computer" -> showComputerModal = true
+            "snacks" -> {
+                val snack = latestTableSnacks.firstOrNull() ?: GameRegistry.roomSnackCatalog.first()
+                eatSnack(snack)
+            }
+            "display_case" -> showDisplayModal = true
+            "storage_box" -> showStorageModal = true
+            "pet_bed" -> showPetsModal = true
+        }
+    }
+
+    // 60fps simulation, joystick movement, furniture/snack arrival, & Stardew camera tracking
     LaunchedEffect(stageRoleId) {
         var lastNs = 0L
+        var camInitialized = false
         while (true) {
             withFrameNanos { ns ->
                 if (lastNs != 0L) {
                     val dt = ((ns - lastNs) / 1_000_000_000f).coerceIn(0.004f, 0.05f)
-                    val stepped = LivingRoomMascotStepper.step(mascot, dt, latestCustomIdleIds)
+                    val stepped =
+                        LivingRoomMascotStepper.step(
+                            state = mascot,
+                            dt = dt,
+                            customIdleIds = latestCustomIdleIds,
+                            joystickDir = latestJoystick,
+                        )
                     mascot = stepped
                     if (stepped.arrivedSnackId != null) {
                         val eaten = GameRegistry.roomSnackCatalog.find { it.id == stepped.arrivedSnackId }
-                        if (eaten != null) {
-                            eatSnack(eaten)
+                        if (eaten != null) eatSnack(eaten)
+                    } else if (stepped.arrivedFurnitureId != null) {
+                        openFurnitureAction(stepped.arrivedFurnitureId)
+                    }
+
+                    val stW = stageSize.width.toFloat()
+                    val stH = stageSize.height.toFloat()
+                    if (stW > 1f && stH > 1f) {
+                        val worldW = stW * WORLD_SCALE_X
+                        val worldH = stH * WORLD_SCALE_Y
+                        val targetCamX = (worldW * stepped.xFrac - stW * 0.50f).coerceIn(0f, (worldW - stW).coerceAtLeast(0f))
+                        val targetCamY = (worldH * stepped.yFrac - stH * 0.64f).coerceIn(0f, (worldH - stH).coerceAtLeast(0f))
+                        if (!camInitialized) {
+                            camX = targetCamX
+                            camY = targetCamY
+                            camInitialized = true
+                        } else {
+                            val lerpFactor = (dt * 7.5f).coerceIn(0.05f, 0.45f)
+                            camX += (targetCamX - camX) * lerpFactor
+                            camY += (targetCamY - camY) * lerpFactor
                         }
                     }
+
                     if (latestSingingCapture) {
                         val s = SharedLipSyncHub.sample(ns / 1_000_000_000f, 1.0f, true)
                         activeVowel = s.vowel
@@ -322,11 +461,6 @@ fun OcRoomScreen(
     }
 
     val ocBlinking = (mascot.animTimerSec % 4.4f) > 4.24f
-    val tableSnacks =
-        remember(room.activeTableSnackIds) {
-            room.activeTableSnackIds.mapNotNull { id -> GameRegistry.roomSnackCatalog.find { it.id == id } }
-                .ifEmpty { listOf(GameRegistry.roomSnackCatalog.first()) }
-        }
 
     Box(
         modifier =
@@ -336,90 +470,26 @@ fun OcRoomScreen(
                 .navigationBarsPadding()
                 .onGloballyPositioned { rootOffset = it.positionInRoot() },
     ) {
-        Column(
+        BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .widthIn(max = 560.dp)
                     .align(Alignment.Center)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
-            // ================= 1. TOP BAR (PROFILE, STAR TOKENS, SETTINGS GEAR) =================
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = CottageColors.CardWhite,
-                    border = BorderStroke(1.dp, CottageColors.HairlineBorder),
-                    modifier =
-                        Modifier
-                            .defaultMinSize(minHeight = 48.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable {
-                                onPlayJellyClick()
-                                showRenameDialog = true
-                            }.testTag("room_profile_card"),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .background(CottageColors.HeroAmber, RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 7.dp, vertical = 3.dp),
-                        ) {
-                            Text(
-                                text = "Lv.${room.level}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CottageColors.InkPrimary,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = room.ocName,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CottageColors.InkPrimary,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            val pct = (room.currentXp.toFloat() / room.maxXp.toFloat()).coerceIn(0f, 1f)
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .width(68.dp)
-                                        .height(4.dp)
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(Color(0xFFEDF0F7)),
-                            ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth(pct)
-                                            .height(4.dp)
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(CottageColors.AccentPink),
-                                )
-                            }
-                        }
-                    }
-                }
+            val squareSideDp = minOf(maxWidth, (maxHeight - 284.dp).coerceAtLeast(210.dp))
 
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // ================= 1. TOP BAR (PROFILE, STARS, SETTINGS) =================
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
@@ -431,315 +501,365 @@ fun OcRoomScreen(
                                 .clip(RoundedCornerShape(999.dp))
                                 .clickable {
                                     onPlayJellyClick()
-                                    showStarDialog = true
-                                }.testTag("room_star_badge"),
+                                    showRenameDialog = true
+                                }.testTag("room_profile_card"),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(Icons.Filled.Star, contentDescription = "星星糖", tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
-                            Text(
-                                text = "${room.starCount}",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CottageColors.InkPrimary,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                            Icon(Icons.Filled.Add, contentDescription = "每日签到", tint = CottageColors.InkSecondary, modifier = Modifier.size(15.dp))
-                        }
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = CottageColors.CardWhite,
-                        border = BorderStroke(1.dp, CottageColors.HairlineBorder),
-                        modifier =
-                            Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    onPlayJellyClick()
-                                    onOpenSettings()
-                                }.testTag("room_top_settings_btn"),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Filled.Settings,
-                                contentDescription = "设置",
-                                tint = CottageColors.InkPrimary,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // ================= 2. FULL IMMERSIVE ROOM STAGE =================
-            BoxWithConstraints(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .clip(RoundedCornerShape(28.dp))
-                        .border(1.dp, CottageColors.HairlineBorder, RoundedCornerShape(28.dp))
-                        .onGloballyPositioned {
-                            stageOrigin = it.positionInRoot()
-                            stageSize = it.size
-                        }.pointerInput(stageRoleId, roleQuotes) {
-                            detectTapGestures { localPos ->
-                                val w = size.width.toFloat().coerceAtLeast(1f)
-                                val h = size.height.toFloat().coerceAtLeast(1f)
-                                val xf = localPos.x / w
-                                val yf = localPos.y / h
-                                val charCenterX = mascot.xFrac
-                                val charCenterY = mascot.yFrac - 0.12f - mascot.hopOffsetNorm
-                                if (kotlin.math.abs(xf - charCenterX) < 0.15f && kotlin.math.abs(yf - charCenterY) < 0.20f) {
-                                    onPlayJellyClick()
-                                    triggerOcReaction(tapRootPos = stageOrigin + localPos)
-                                    onUpdateRoom { cur ->
-                                        val nextXp = cur.currentXp + 15
-                                        cur.copy(
-                                            affinity = cur.affinity + 2,
-                                            currentXp = if (nextXp >= cur.maxXp) nextXp - cur.maxXp else nextXp,
-                                            level = if (nextXp >= cur.maxXp) cur.level + 1 else cur.level,
-                                            mood = (cur.mood + 5).coerceAtMost(100),
-                                            dailyRoomInteractCount = cur.dailyRoomInteractCount + 1,
-                                        )
-                                    }
-                                } else if (yf >= 0.44f) {
-                                    // Tap floor anywhere -> OC walks right there!
-                                    onPlayJellyClick()
-                                    mascot = LivingRoomMascotStepper.walkToFloorPoint(mascot, xf, yf)
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .background(CottageColors.HeroAmber, RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = "Lv.${room.level}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CottageColors.InkPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = room.ocName,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CottageColors.InkPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val pct = (room.currentXp.toFloat() / room.maxXp.toFloat()).coerceIn(0f, 1f)
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .width(68.dp)
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(Color(0xFFEDF0F7)),
+                                ) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth(pct)
+                                                .height(4.dp)
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(CottageColors.AccentPink),
+                                    )
                                 }
                             }
-                        },
-            ) {
-                val stageW = with(density) { maxWidth.toPx() }
-                val stageH = with(density) { maxHeight.toPx() }
-                val petSizePx = minOf(stageW, stageH) * 0.34f
-                val petSizeDp = with(density) { petSizePx.toDp() }
-
-                OcArtImage(
-                    resId = R.drawable.img_oc_room_scene,
-                    contentDescription = "OC 互动小屋",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-
-                val moodTint =
-                    when (room.wallpaperId) {
-                        "wall_mint", "wall_mint_garden" -> Color(0xFF6EE7B7).copy(alpha = 0.14f)
-                        "wall_sunset", "wall_cream_sun" -> Color(0xFFFDBA74).copy(alpha = 0.15f)
-                        "wall_berry", "wall_sakura_tea" -> Color(0xFFF9A8D4).copy(alpha = 0.16f)
-                        else -> Color(0xFF818CF8).copy(alpha = 0.05f)
-                    }
-                Box(modifier = Modifier.fillMaxSize().background(moodTint))
-
-                // Floor ripple + soft contact shadow
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    mascot.floorRipplePos?.let { rPos ->
-                        val t = (mascot.floorRippleAgeSec / 0.65f).coerceIn(0f, 1f)
-                        val cx = size.width * rPos.x
-                        val cy = size.height * rPos.y
-                        drawOval(
-                            color = Color.White.copy(alpha = (1f - t) * 0.75f),
-                            topLeft = Offset(cx - 12f - t * 28f, cy - 5f - t * 10f),
-                            size = Size(24f + t * 56f, 10f + t * 20f),
-                            style = Stroke(width = 2.5f),
-                        )
-                    }
-
-                    val shadowScale = (1f - mascot.hopOffsetNorm * 2.2f).coerceIn(0.45f, 1f)
-                    val shadowW = petSizePx * 0.46f * shadowScale
-                    val shadowH = petSizePx * 0.11f * shadowScale
-                    val sx = size.width * mascot.xFrac - shadowW * 0.5f
-                    val sy = size.height * mascot.yFrac - shadowH * 0.45f
-                    drawOval(
-                        color = Color(0xFF1F2433).copy(alpha = 0.22f * shadowScale),
-                        topLeft = Offset(sx, sy),
-                        size = Size(shadowW, shadowH),
-                    )
-                }
-
-                // Top-left status + form switcher pills
-                Row(
-                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = CottageColors.CardWhite.copy(alpha = 0.94f),
-                    ) {
-                        Text(
-                            text = "心情 ${room.mood} · 饱食 ${room.satiety}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = CottageColors.InkPrimary,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (showLiveSingingMode) CottageColors.HeroAmber else CottageColors.CardWhite.copy(alpha = 0.94f),
-                        modifier =
-                            Modifier
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable {
-                                    onPlayJellyClick()
-                                    showLiveSingingMode = !showLiveSingingMode
-                                }.testTag("room_toggle_preview_mode"),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-                        ) {
-                            Text(
-                                text = if (showLiveSingingMode) "歌唱形态" else "动作形态",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CottageColors.InkPrimary,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
                         }
                     }
 
-                    if (showLiveSingingMode) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (room.roomSingingEnabled) Color(0xFFFFEDF2) else CottageColors.CardWhite.copy(alpha = 0.94f),
+                            color = CottageColors.CardWhite,
+                            border = BorderStroke(1.dp, CottageColors.HairlineBorder),
                             modifier =
                                 Modifier
                                     .defaultMinSize(minHeight = 48.dp)
                                     .clip(RoundedCornerShape(999.dp))
                                     .clickable {
                                         onPlayJellyClick()
-                                        onUpdateRoom { it.copy(roomSingingEnabled = !it.roomSingingEnabled) }
-                                    },
+                                        showStarDialog = true
+                                    }.testTag("room_star_badge"),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Icon(Icons.Filled.MusicNote, contentDescription = "对口型", tint = CottageColors.InkPrimary, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Filled.Star, contentDescription = "星星糖", tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
                                 Text(
-                                    text = if (room.roomSingingEnabled) "唱歌中" else "静音",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    text = "${room.starCount}",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
                                     color = CottageColors.InkPrimary,
                                     maxLines = 1,
                                     softWrap = false,
+                                )
+                                Icon(Icons.Filled.Add, contentDescription = "每日签到", tint = CottageColors.InkSecondary, modifier = Modifier.size(15.dp))
+                            }
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = CottageColors.CardWhite,
+                            border = BorderStroke(1.dp, CottageColors.HairlineBorder),
+                            modifier =
+                                Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        onPlayJellyClick()
+                                        onOpenSettings()
+                                    }.testTag("room_top_settings_btn"),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Filled.Settings,
+                                    contentDescription = "设置",
+                                    tint = CottageColors.InkPrimary,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
                     }
                 }
 
-                // Interactive Room Object 1: Wardrobe (Left wall)
-                RoomHotspotBadge(
-                    label = "衣柜",
-                    icon = Icons.Filled.Checkroom,
-                    tint = Color(0xFFECF4FF),
-                    onClick = {
-                        onPlayJellyClick()
-                        onOpenWardrobe()
-                    },
-                    modifier =
-                        Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = 10.dp, bottom = 110.dp)
-                            .testTag("room_hotspot_wardrobe"),
-                )
-
-                // Interactive Room Object 2: Exchange Stand (Below wardrobe on left)
-                RoomHotspotBadge(
-                    label = "兑换台",
-                    icon = Icons.Filled.Storefront,
-                    tint = Color(0xFFFFF8DC),
-                    onClick = {
-                        onPlayJellyClick()
-                        showShopModal = true
-                    },
-                    modifier =
-                        Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = 10.dp, top = 20.dp)
-                            .testTag("room_hotspot_shop"),
-                )
-
-                // Interactive Room Object 3: Desk Computer (Top-right desk)
-                RoomHotspotBadge(
-                    label = "电脑",
-                    icon = Icons.Filled.Computer,
-                    tint = Color(0xFFEAFAF3),
-                    onClick = {
-                        onPlayJellyClick()
-                        showComputerModal = true
-                    },
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(top = 64.dp, end = 12.dp)
-                            .testTag("room_hotspot_computer"),
-                )
-
-                // Interactive Room Object 4: Table Snacks Tray (Tap to walk & eat, OR drag onto OC)
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = CottageColors.CardWhite.copy(alpha = 0.92f),
-                    border = BorderStroke(1.dp, CottageColors.HairlineBorder),
-                    modifier =
-                        Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = 10.dp, top = 74.dp)
-                            .testTag("room_table_snacks_tray"),
+                // ================= 2. ABOVE SQUARE VIEWPORT: MOOD/SATIETY + STYLE SWITCHER =================
+                Row(
+                    modifier = Modifier.width(squareSideDp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = CottageColors.CardWhite,
+                        border = BorderStroke(1.dp, CottageColors.HairlineBorder),
                     ) {
                         Text(
-                            text = "桌面零食",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = CottageColors.InkSecondary,
+                            text = "心情 ${room.mood} · 饱食 ${room.satiety}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = CottageColors.InkPrimary,
                             maxLines = 1,
                             softWrap = false,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         )
-                        tableSnacks.forEach { snack ->
-                            val snackTargetX = 0.72f
-                            val snackTargetY = 0.68f
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isSingingStyle) CottageColors.HeroAmber else CottageColors.CardWhite,
+                            border = BorderStroke(1.dp, CottageColors.HairlineBorder),
+                            modifier =
+                                Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        onPlayJellyClick()
+                                        val next = if (isSingingStyle) "shimeji" else "singing"
+                                        onUpdateRoom { it.copy(roomMascotStyle = next) }
+                                    }.testTag("room_toggle_preview_mode"),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = if (isSingingStyle) "换装小人" else "Shimeji小人",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CottageColors.InkPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+
+                        if (isSingingStyle) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (room.roomSingingEnabled) Color(0xFFFFEDF2) else CottageColors.CardWhite,
+                                border = BorderStroke(1.dp, CottageColors.HairlineBorder),
+                                modifier =
+                                    Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable {
+                                            onPlayJellyClick()
+                                            onUpdateRoom { it.copy(roomSingingEnabled = !it.roomSingingEnabled) }
+                                        }.testTag("room_singing_toggle"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Icon(Icons.Filled.MusicNote, contentDescription = "对口型", tint = CottageColors.InkPrimary, modifier = Modifier.size(15.dp))
+                                    Text(
+                                        text = if (room.roomSingingEnabled) "唱歌" else "静音",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = CottageColors.InkPrimary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ================= 3. 1:1 SQUARE STARDEW-STYLE ROOM WINDOW =================
+                BoxWithConstraints(
+                    modifier =
+                        Modifier
+                            .size(squareSideDp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .border(1.5.dp, CottageColors.HairlineBorder, RoundedCornerShape(24.dp))
+                            .onGloballyPositioned {
+                                stageOrigin = it.positionInRoot()
+                                stageSize = it.size
+                            }.pointerInput(stageRoleId, roleQuotes, room.activeTableSnackIds) {
+                                detectTapGestures { localPos ->
+                                    val stW = size.width.toFloat().coerceAtLeast(1f)
+                                    val stH = size.height.toFloat().coerceAtLeast(1f)
+                                    val wW = stW * WORLD_SCALE_X
+                                    val wH = stH * WORLD_SCALE_Y
+                                    val worldPx = localPos.x + camX
+                                    val worldPy = localPos.y + camY
+                                    val worldXf = worldPx / wW
+                                    val worldYf = worldPy / wH
+
+                                    // 1. Check OC hit
+                                    val charCenterPx = wW * mascot.xFrac
+                                    val charCenterPy = wH * (mascot.yFrac - mascot.hopOffsetNorm) - stW * 0.14f
+                                    if (abs(worldPx - charCenterPx) < stW * 0.16f && abs(worldPy - charCenterPy) < stW * 0.18f) {
+                                        onPlayJellyClick()
+                                        triggerOcReaction(tapRootPos = stageOrigin + localPos)
+                                        onUpdateRoom { cur ->
+                                            val nextXp = cur.currentXp + 15
+                                            cur.copy(
+                                                affinity = cur.affinity + 2,
+                                                currentXp = if (nextXp >= cur.maxXp) nextXp - cur.maxXp else nextXp,
+                                                level = if (nextXp >= cur.maxXp) cur.level + 1 else cur.level,
+                                                mood = (cur.mood + 5).coerceAtMost(100),
+                                                dailyRoomInteractCount = cur.dailyRoomInteractCount + 1,
+                                            )
+                                        }
+                                        return@detectTapGestures
+                                    }
+
+                                    // 2. Check transparent furniture sprites
+                                    val hitFurniture =
+                                        RoomFurnitureObjects.firstOrNull { furn ->
+                                            val fx = wW * furn.worldXFrac
+                                            val fy = wH * furn.worldYFrac
+                                            val halfHit = stW * furn.sizeRatioOfStage * 0.48f
+                                            abs(worldPx - fx) <= halfHit && abs(worldPy - fy) <= halfHit
+                                        }
+                                    if (hitFurniture != null) {
+                                        onPlayJellyClick()
+                                        val distToFurn = hypot((mascot.xFrac - hitFurniture.walkXFrac).toDouble(), (mascot.yFrac - hitFurniture.walkYFrac).toDouble())
+                                        if (distToFurn < 0.09) {
+                                            openFurnitureAction(hitFurniture.id)
+                                        } else {
+                                            mascot =
+                                                LivingRoomMascotStepper.walkToFloorPoint(
+                                                    state = mascot,
+                                                    xFrac = hitFurniture.walkXFrac,
+                                                    yFrac = hitFurniture.walkYFrac,
+                                                    furnitureId = hitFurniture.id,
+                                                )
+                                        }
+                                        return@detectTapGestures
+                                    }
+
+                                    // 3. Walk to floor point (`点哪走哪`)
+                                    if (worldYf >= 0.46f) {
+                                        onPlayJellyClick()
+                                        mascot = LivingRoomMascotStepper.walkToFloorPoint(mascot, worldXf, worldYf)
+                                    }
+                                }
+                            },
+                ) {
+                    val stageW = with(density) { maxWidth.toPx() }
+                    val stageH = with(density) { maxHeight.toPx() }
+                    val worldW = stageW * WORLD_SCALE_X
+                    val worldH = stageH * WORLD_SCALE_Y
+                    val petSizePx = stageW * 0.30f
+                    val petSizeDp = with(density) { petSizePx.toDp() }
+
+                    // Layered Stardew-style cozy room canvas scrolled by camera (-camX, -camY)
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        translate(left = -camX, top = -camY) {
+                            drawStardewCottageWorld(
+                                worldW = worldW,
+                                worldH = worldH,
+                                wallpaperId = room.wallpaperId,
+                            )
+
+                            mascot.floorRipplePos?.let { rPos ->
+                                val t = (mascot.floorRippleAgeSec / 0.65f).coerceIn(0f, 1f)
+                                val cx = worldW * rPos.x
+                                val cy = worldH * rPos.y
+                                drawOval(
+                                    color = Color.White.copy(alpha = (1f - t) * 0.8f),
+                                    topLeft = Offset(cx - 12f - t * 28f, cy - 5f - t * 10f),
+                                    size = Size(24f + t * 56f, 10f + t * 20f),
+                                    style = Stroke(width = 2.5f),
+                                )
+                            }
+
+                            // Soft contact shadow directly under OC's feet
+                            val shadowScale = (1f - mascot.hopOffsetNorm * 2.2f).coerceIn(0.45f, 1f)
+                            val shadowW = petSizePx * 0.46f * shadowScale
+                            val shadowH = petSizePx * 0.11f * shadowScale
+                            val sx = worldW * mascot.xFrac - shadowW * 0.5f
+                            val sy = worldH * mascot.yFrac - shadowH * 0.45f
+                            drawOval(
+                                color = Color(0xFF1F2433).copy(alpha = 0.22f * shadowScale),
+                                topLeft = Offset(sx, sy),
+                                size = Size(shadowW, shadowH),
+                            )
+                        }
+                    }
+
+                    // Pure transparent furniture sprites placed inside the scrolling virtual world (NO card/badge boxes)
+                    RoomFurnitureObjects.forEach { furn ->
+                        val furnSizePx = stageW * furn.sizeRatioOfStage
+                        val furnSizeDp = with(density) { furnSizePx.toDp() }
+                        val screenX = worldW * furn.worldXFrac - camX - furnSizePx * 0.5f
+                        val screenY = worldH * furn.worldYFrac - camY - furnSizePx * 0.5f
+                        Image(
+                            painter = painterResource(id = furn.drawableRes),
+                            contentDescription = furn.label,
+                            contentScale = ContentScale.Fit,
+                            modifier =
+                                Modifier
+                                    .offset { IntOffset(screenX.roundToInt(), screenY.roundToInt()) }
+                                    .size(furnSizeDp)
+                                    .testTag("room_hotspot_${furn.id}"),
+                        )
+                    }
+
+                    // Draggable transparent snack items floating right beside the snack tray (no container card!)
+                    val snackAnchorX = worldW * 0.87f - camX
+                    val snackAnchorY = worldH * 0.67f - camY - stageW * 0.12f
+                    Row(
+                        modifier =
+                            Modifier.offset {
+                                IntOffset(
+                                    (snackAnchorX - 42f).roundToInt(),
+                                    (snackAnchorY - 24f).roundToInt(),
+                                )
+                            },
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        tableSnacks.take(3).forEach { snack ->
                             var itemOrigin by remember { mutableStateOf(Offset.Zero) }
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier =
                                     Modifier
-                                        .size(48.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(snack.colorHex).copy(alpha = 0.25f))
+                                        .size(36.dp)
                                         .onGloballyPositioned { itemOrigin = it.positionInRoot() }
-                                        .pointerInput(snack.id, stageW, stageH) {
-                                            detectTapGestures {
-                                                onPlayJellyClick()
-                                                mascot =
-                                                    LivingRoomMascotStepper.walkToFloorPoint(
-                                                        mascot,
-                                                        xFrac = snackTargetX,
-                                                        yFrac = snackTargetY,
-                                                        snackId = snack.id,
-                                                    )
-                                            }
-                                        }.pointerInput(snack.id, stageW, stageH, mascot.xFrac, mascot.yFrac) {
+                                        .pointerInput(snack.id, stageW, stageH, mascot.xFrac, mascot.yFrac, camX, camY) {
                                             detectDragGestures(
                                                 onDragStart = { startOffset ->
                                                     draggingSnack = snack
@@ -751,12 +871,12 @@ fun OcRoomScreen(
                                                 },
                                                 onDragEnd = {
                                                     val dropped = draggingSnack
-                                                    val dropXf = draggingSnackPosPx.x / stageW.coerceAtLeast(1f)
-                                                    val dropYf = draggingSnackPosPx.y / stageH.coerceAtLeast(1f)
+                                                    val dropWorldXf = (draggingSnackPosPx.x + camX) / worldW.coerceAtLeast(1f)
+                                                    val dropWorldYf = (draggingSnackPosPx.y + camY) / worldH.coerceAtLeast(1f)
                                                     draggingSnack = null
                                                     if (dropped != null) {
-                                                        val charY = mascot.yFrac - 0.14f - mascot.hopOffsetNorm
-                                                        val d = hypot((dropXf - mascot.xFrac).toDouble(), (dropYf - charY).toDouble())
+                                                        val charY = mascot.yFrac - 0.12f - mascot.hopOffsetNorm
+                                                        val d = hypot((dropWorldXf - mascot.xFrac).toDouble(), (dropWorldYf - charY).toDouble())
                                                         if (d < 0.22) {
                                                             eatSnack(dropped)
                                                         }
@@ -766,127 +886,34 @@ fun OcRoomScreen(
                                             )
                                         }.testTag("room_snack_${snack.id}"),
                             ) {
-                                Text(text = snack.emoji, fontSize = 21.sp)
+                                Text(text = snack.emoji, fontSize = 18.sp)
                             }
                         }
                     }
-                }
 
-                // Transparent Live Character (ZERO white box, ZERO geometric fallback!)
-                val feetX = stageW * mascot.xFrac
-                val feetY = stageH * (mascot.yFrac - mascot.hopOffsetNorm)
-                val landScaleX = 1f + sin(mascot.landSquash * 3.14f) * 0.14f
-                val landScaleY = 1f - sin(mascot.landSquash * 3.14f) * 0.12f
+                    // Live transparent OC character in world space -> screen space
+                    val feetScreenX = worldW * mascot.xFrac - camX
+                    val feetScreenY = worldH * (mascot.yFrac - mascot.hopOffsetNorm) - camY
+                    val landScaleX = 1f + sin(mascot.landSquash * 3.14f) * 0.14f
+                    val landScaleY = 1f - sin(mascot.landSquash * 3.14f) * 0.12f
 
-                Box(
-                    modifier =
-                        Modifier
-                            .offset {
-                                IntOffset(
-                                    (feetX - petSizePx * 0.5f).roundToInt(),
-                                    (feetY - petSizePx * 0.94f).roundToInt(),
-                                )
-                            }.size(petSizeDp)
-                            .graphicsLayer {
-                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.94f)
-                                scaleX = breathScale * squashX.value * landScaleX
-                                scaleY = breathScale * squashY.value * landScaleY
-                            }.testTag("room_oc_character_tap_target"),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    if (showLiveSingingMode) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawIntoCanvas { canvas ->
-                                val drawn =
-                                    SingingPetSpriteRepository.draw(
-                                        context = context,
-                                        canvas = canvas.nativeCanvas,
-                                        width = size.width,
-                                        height = size.height,
-                                        roleId = stageRoleId,
-                                        vowel = activeVowel,
-                                        isBlinking = ocBlinking,
-                                        swayPhase = mascot.animTimerSec * 2.4f,
-                                        singIntensity = singIntensity,
-                                        facingRight = mascot.facingRight,
-                                        showMusicNotes = room.roomSingingEnabled,
-                                        bounceStrength = 0.55f,
-                                        earStyleId = room.earStyleId,
+                    Box(
+                        modifier =
+                            Modifier
+                                .offset {
+                                    IntOffset(
+                                        (feetScreenX - petSizePx * 0.5f).roundToInt(),
+                                        (feetScreenY - petSizePx * 0.94f).roundToInt(),
                                     )
-                                if (!drawn && stageRoleId != ShimejiRoleIds.ROLE_A) {
-                                    SingingPetSpriteRepository.draw(
-                                        context = context,
-                                        canvas = canvas.nativeCanvas,
-                                        width = size.width,
-                                        height = size.height,
-                                        roleId = ShimejiRoleIds.ROLE_A,
-                                        vowel = activeVowel,
-                                        isBlinking = ocBlinking,
-                                        swayPhase = mascot.animTimerSec * 2.4f,
-                                        singIntensity = singIntensity,
-                                        facingRight = mascot.facingRight,
-                                        showMusicNotes = room.roomSingingEnabled,
-                                        bounceStrength = 0.55f,
-                                        earStyleId = room.earStyleId,
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        val customFrames =
-                            if (mascot.behavior == LivingRoomBehavior.CUSTOM_IDLE) {
-                                frameRepo.getCustomIdleFrames(mascot.activeCustomIdleId)
-                            } else {
-                                emptyList()
-                            }
-                        val frames =
-                            customFrames.ifEmpty {
-                                frameRepo.getSpriteFrames(mascot.mappedShimejiState)
-                            }
-                        val fallbackFrames = if (frames.isNotEmpty()) frames else frameRepo.getSpriteFrames(ShimejiAnimState.STAND)
-                        if (fallbackFrames.isNotEmpty()) {
-                            val fps = if (mascot.behavior == LivingRoomBehavior.STROLL || customFrames.isNotEmpty()) 6f else 2.2f
-                            val idx = ((mascot.animTimerSec * fps).toInt()) % fallbackFrames.size
-                            val sprite = fallbackFrames[idx]
-                            val img =
-                                frameBitmapCache.getOrPut(System.identityHashCode(sprite.bitmap)) {
-                                    sprite.bitmap.asImageBitmap()
-                                }
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val rect = sprite.contentRect
-                                val bw = sprite.bitmap.width.toFloat().coerceAtLeast(1f)
-                                val bh = sprite.bitmap.height.toFloat().coerceAtLeast(1f)
-                                val contentBottomFrac = rect.bottom.toFloat() / bh
-                                val fitScale = minOf(size.width / bw, size.height / bh)
-                                val dstW = bw * fitScale
-                                val dstH = bh * fitScale
-                                val left = (size.width - dstW) * 0.5f
-                                val top = size.height * 0.94f - dstH * contentBottomFrac
-                                scale(
-                                    scaleX = if (mascot.facingRight) -1f else 1f,
-                                    scaleY = 1f,
-                                    pivot = Offset(size.width * 0.5f, size.height * 0.5f),
-                                ) {
-                                    drawImage(
-                                        image = img,
-                                        dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
-                                        dstSize = IntSize(dstW.roundToInt(), dstH.roundToInt()),
-                                        alpha = 1f - flashAlpha * 0.25f,
-                                    )
-                                }
-                            }
-                        } else {
-                            // Unuploaded custom role action fallback: try SingingPet sprite, else tinted chibi mascot
-                            val appearance =
-                                remember(stageRoleId, activeOc, room.outfit) {
-                                    OcAppearanceSpec(
-                                        activeOcId = stageRoleId,
-                                        hairColorInt = activeOc.hairColorHex.toInt(),
-                                        primaryColorInt = activeOc.primaryColorHex.toInt(),
-                                        accentColorInt = activeOc.accentColorHex.toInt(),
-                                        outfit = room.outfit,
-                                    )
-                                }
+                                }.size(petSizeDp)
+                                .graphicsLayer {
+                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.94f)
+                                    scaleX = breathScale * squashX.value * landScaleX
+                                    scaleY = breathScale * squashY.value * landScaleY
+                                }.testTag("room_oc_character_tap_target"),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        if (isSingingStyle) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
                                 drawIntoCanvas { canvas ->
                                     val drawn =
@@ -896,150 +923,295 @@ fun OcRoomScreen(
                                             width = size.width,
                                             height = size.height,
                                             roleId = stageRoleId,
-                                            vowel = VowelShape.CLOSED,
+                                            vowel = activeVowel,
                                             isBlinking = ocBlinking,
-                                            swayPhase = mascot.animTimerSec * 2.2f,
-                                            singIntensity = 0f,
+                                            swayPhase = mascot.animTimerSec * 2.4f,
+                                            singIntensity = singIntensity,
                                             facingRight = mascot.facingRight,
-                                            showMusicNotes = false,
-                                            bounceStrength = 0.45f,
+                                            showMusicNotes = room.roomSingingEnabled,
+                                            bounceStrength = 0.55f,
                                             earStyleId = room.earStyleId,
                                         )
-                                    if (!drawn) {
+                                    if (!drawn && stageRoleId != ShimejiRoleIds.ROLE_A) {
+                                        val appearance =
+                                            OcAppearanceSpec(
+                                                activeOcId = stageRoleId,
+                                                hairColorInt = activeOc.hairColorHex.toInt(),
+                                                primaryColorInt = activeOc.primaryColorHex.toInt(),
+                                                accentColorInt = activeOc.accentColorHex.toInt(),
+                                                outfit = room.outfit,
+                                            )
                                         CozySittingOcRenderer.draw(
                                             canvas = canvas.nativeCanvas,
                                             width = size.width,
                                             height = size.height,
                                             appearance = appearance,
-                                            vowel = VowelShape.CLOSED,
+                                            vowel = activeVowel,
                                             isBlinking = ocBlinking,
-                                            swayPhase = mascot.animTimerSec * 2.2f,
-                                            singIntensity = 0f,
+                                            swayPhase = mascot.animTimerSec * 2.4f,
+                                            singIntensity = singIntensity,
                                             facingRight = mascot.facingRight,
                                             holdingConsole = false,
-                                            showMusicNotes = false,
+                                            showMusicNotes = room.roomSingingEnabled,
                                         )
+                                    }
+                                }
+                            }
+                        } else {
+                            val customFrames =
+                                if (mascot.behavior == LivingRoomBehavior.CUSTOM_IDLE) {
+                                    frameRepo.getCustomIdleFrames(mascot.activeCustomIdleId)
+                                } else {
+                                    emptyList()
+                                }
+                            val frames =
+                                customFrames.ifEmpty {
+                                    frameRepo.getSpriteFrames(mascot.mappedShimejiState)
+                                }
+                            val fallbackFrames = if (frames.isNotEmpty()) frames else frameRepo.getSpriteFrames(ShimejiAnimState.STAND)
+                            if (fallbackFrames.isNotEmpty()) {
+                                val fps = if (mascot.behavior == LivingRoomBehavior.STROLL || customFrames.isNotEmpty()) 6f else 2.2f
+                                val idx = ((mascot.animTimerSec * fps).toInt()) % fallbackFrames.size
+                                val sprite = fallbackFrames[idx]
+                                val img =
+                                    frameBitmapCache.getOrPut(System.identityHashCode(sprite.bitmap)) {
+                                        sprite.bitmap.asImageBitmap()
+                                    }
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val rect = sprite.contentRect
+                                    val bw = sprite.bitmap.width.toFloat().coerceAtLeast(1f)
+                                    val bh = sprite.bitmap.height.toFloat().coerceAtLeast(1f)
+                                    val contentBottomFrac = rect.bottom.toFloat() / bh
+                                    val fitScale = minOf(size.width / bw, size.height / bh)
+                                    val dstW = bw * fitScale
+                                    val dstH = bh * fitScale
+                                    val left = (size.width - dstW) * 0.5f
+                                    val top = size.height * 0.94f - dstH * contentBottomFrac
+                                    scale(
+                                        scaleX = if (mascot.facingRight) -1f else 1f,
+                                        scaleY = 1f,
+                                        pivot = Offset(size.width * 0.5f, size.height * 0.5f),
+                                    ) {
+                                        drawImage(
+                                            image = img,
+                                            dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+                                            dstSize = IntSize(dstW.roundToInt(), dstH.roundToInt()),
+                                            alpha = 1f - flashAlpha * 0.25f,
+                                        )
+                                    }
+                                }
+                            } else {
+                                val appearance =
+                                    remember(stageRoleId, activeOc, room.outfit) {
+                                        OcAppearanceSpec(
+                                            activeOcId = stageRoleId,
+                                            hairColorInt = activeOc.hairColorHex.toInt(),
+                                            primaryColorInt = activeOc.primaryColorHex.toInt(),
+                                            accentColorInt = activeOc.accentColorHex.toInt(),
+                                            outfit = room.outfit,
+                                        )
+                                    }
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    drawIntoCanvas { canvas ->
+                                        val drawn =
+                                            SingingPetSpriteRepository.draw(
+                                                context = context,
+                                                canvas = canvas.nativeCanvas,
+                                                width = size.width,
+                                                height = size.height,
+                                                roleId = stageRoleId,
+                                                vowel = VowelShape.CLOSED,
+                                                isBlinking = ocBlinking,
+                                                swayPhase = mascot.animTimerSec * 2.2f,
+                                                singIntensity = 0f,
+                                                facingRight = mascot.facingRight,
+                                                showMusicNotes = false,
+                                                bounceStrength = 0.45f,
+                                                earStyleId = room.earStyleId,
+                                            )
+                                        if (!drawn) {
+                                            CozySittingOcRenderer.draw(
+                                                canvas = canvas.nativeCanvas,
+                                                width = size.width,
+                                                height = size.height,
+                                                appearance = appearance,
+                                                vowel = VowelShape.CLOSED,
+                                                isBlinking = ocBlinking,
+                                                swayPhase = mascot.animTimerSec * 2.2f,
+                                                singIntensity = 0f,
+                                                facingRight = mascot.facingRight,
+                                                holdingConsole = false,
+                                                showMusicNotes = false,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                // Dragging floating snack icon following finger
-                draggingSnack?.let { dragged ->
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White,
-                        border = BorderStroke(1.5.dp, CottageColors.HeroAmber),
+                    // Dragging floating snack icon following finger
+                    draggingSnack?.let { dragged ->
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White,
+                            border = BorderStroke(1.5.dp, CottageColors.HeroAmber),
+                            modifier =
+                                Modifier
+                                    .offset {
+                                        IntOffset(
+                                            (draggingSnackPosPx.x - 24f).roundToInt(),
+                                            (draggingSnackPosPx.y - 24f).roundToInt(),
+                                        )
+                                    }.size(48.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(text = dragged.emoji, fontSize = 22.sp)
+                            }
+                        }
+                    }
+
+                    // Dialogue bubble floating ABOVE OC's head (clamped horizontally inside the square viewport)
+                    var bubbleWidthPx by remember { mutableIntStateOf(200) }
+                    val maxBubbleX = (stageW - bubbleWidthPx - with(density) { 8.dp.toPx() }).coerceAtLeast(8f)
+                    val bubbleX = (feetScreenX - bubbleWidthPx * 0.5f).coerceIn(with(density) { 8.dp.toPx() }, maxBubbleX)
+                    val bubbleY = (feetScreenY - petSizePx * 1.15f).coerceIn(with(density) { 8.dp.toPx() }, stageH * 0.68f)
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showSpeechToast,
+                        enter = fadeIn() + scaleIn(initialScale = 0.90f),
+                        exit = fadeOut(),
                         modifier =
                             Modifier
-                                .offset {
-                                    IntOffset(
-                                        (draggingSnackPosPx.x - 26f).roundToInt(),
-                                        (draggingSnackPosPx.y - 26f).roundToInt(),
-                                    )
-                                }.size(52.dp),
+                                .offset { IntOffset(bubbleX.roundToInt(), bubbleY.roundToInt()) }
+                                .onGloballyPositioned { bubbleWidthPx = it.size.width },
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(text = dragged.emoji, fontSize = 24.sp)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = CottageColors.CardWhite.copy(alpha = 0.96f),
+                                border = BorderStroke(1.2.dp, CottageColors.HairlineBorder),
+                                modifier =
+                                    Modifier
+                                        .widthIn(max = squareSideDp * 0.72f)
+                                        .clickable { showSpeechToast = false }
+                                        .testTag("room_head_speech_bubble"),
+                            ) {
+                                Text(
+                                    text = currentDialogue,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = CottageColors.InkPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                )
+                            }
+                            Canvas(modifier = Modifier.size(12.dp, 6.dp)) {
+                                val path =
+                                    Path().apply {
+                                        moveTo(0f, 0f)
+                                        lineTo(size.width, 0f)
+                                        lineTo(size.width * 0.5f, size.height)
+                                        close()
+                                    }
+                                drawPath(path = path, color = CottageColors.CardWhite.copy(alpha = 0.96f))
+                            }
+                        }
+                    }
+
+                    // Tiny floating reaction symbol ("❤" / "♪" / "✨")
+                    mascot.bubbleSymbol?.let { sym ->
+                        Surface(
+                            shape = CircleShape,
+                            color = CottageColors.CardWhite.copy(alpha = 0.96f),
+                            border = BorderStroke(1.dp, CottageColors.HairlineBorder),
+                            modifier =
+                                Modifier.offset {
+                                    IntOffset(
+                                        ((feetScreenX + petSizePx * 0.24f).coerceIn(12f, stageW - 44f)).roundToInt(),
+                                        ((feetScreenY - petSizePx * 0.94f).coerceIn(12f, stageH - 44f)).roundToInt(),
+                                    )
+                                },
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = sym,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (sym == "❤") CottageColors.AccentPink else CottageColors.InkPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
 
-                // Tiny floating symbol bubble above character
-                mascot.bubbleSymbol?.let { sym ->
-                    Surface(
-                        shape = CircleShape,
-                        color = CottageColors.CardWhite.copy(alpha = 0.95f),
-                        border = BorderStroke(1.dp, CottageColors.HairlineBorder),
-                        modifier =
-                            Modifier.offset {
-                                IntOffset(
-                                    ((feetX + petSizePx * 0.22f).coerceIn(16f, stageW - 44f)).roundToInt(),
-                                    ((feetY - petSizePx * 1.04f).coerceIn(52f, stageH - 44f)).roundToInt(),
-                                )
-                            },
+                // ================= 4. 360-DEGREE DRAGGABLE DIRECTIONAL WHEEL (`方向转盘`) =================
+                RoomDirectionWheel(
+                    onDirectionChanged = { dir -> joystickDir = dir },
+                    modifier = Modifier.testTag("room_direction_wheel"),
+                )
+
+                // ================= 5. CLEAN `◀ 角色名 ▶` SWITCHER =================
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = CottageColors.CardWhite,
+                    border = BorderStroke(1.dp, CottageColors.HairlineBorder),
+                    modifier = Modifier.widthIn(min = 216.dp, max = 300.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.padding(horizontal = 4.dp),
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        IconButton(
+                            onClick = {
+                                onPlayJellyClick()
+                                val prevIdx = (currentRoleIndex - 1 + allCharacters.size) % allCharacters.size
+                                val prevChar = allCharacters[prevIdx]
+                                onUpdateRoom { it.copy(activeOcId = prevChar.id, ocName = prevChar.name) }
+                                mascot = LivingRoomMascotStepper.triggerHappyHop(mascot, "♪")
+                            },
+                            modifier = Modifier.testTag("room_role_prev"),
                         ) {
-                            Text(
-                                text = sym,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (sym == "❤") CottageColors.AccentPink else CottageColors.InkPrimary,
-                                maxLines = 1,
-                                softWrap = false,
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = "上一个角色",
+                                tint = CottageColors.InkPrimary,
                             )
                         }
-                    }
-                }
-
-                // Speech toast
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = showSpeechToast,
-                    enter = fadeIn() + scaleIn(initialScale = 0.92f),
-                    exit = fadeOut(),
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = CottageColors.CardWhite.copy(alpha = 0.95f),
-                        border = BorderStroke(1.dp, CottageColors.HairlineBorder),
-                        modifier = Modifier.clickable { showSpeechToast = false },
-                    ) {
                         Text(
-                            text = currentDialogue,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
+                            text = activeOc.name,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
                             color = CottageColors.InkPrimary,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            modifier =
+                                Modifier
+                                    .padding(horizontal = 10.dp)
+                                    .testTag("room_role_name"),
                         )
-                    }
-                }
-            }
-
-            // ================= 3. CLEAN ROLE SWITCHER ROW ONLY (NO BOTTOM TABS!) =================
-            val manyRoles = allCharacters.size > 4
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .then(if (manyRoles) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                allCharacters.forEach { ch ->
-                    val selected = stageRoleId == ch.id
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (selected) CottageColors.InkPrimary else CottageColors.CardWhite,
-                        border = if (selected) null else BorderStroke(1.dp, CottageColors.HairlineBorder),
-                        modifier =
-                            Modifier
-                                .then(if (manyRoles) Modifier.defaultMinSize(minWidth = 72.dp, minHeight = 48.dp) else Modifier.weight(1f).defaultMinSize(minHeight = 48.dp))
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable {
-                                    onPlayJellyClick()
-                                    onUpdateRoom { it.copy(activeOcId = ch.id, ocName = ch.name) }
-                                    mascot = LivingRoomMascotStepper.triggerHappyHop(mascot, "♪")
-                                }.testTag("room_role_chip_${ch.id}"),
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                            Text(
-                                text = ch.name,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (selected) Color.White else CottageColors.InkSecondary,
-                                maxLines = 1,
-                                softWrap = false,
+                        IconButton(
+                            onClick = {
+                                onPlayJellyClick()
+                                val nextIdx = (currentRoleIndex + 1) % allCharacters.size
+                                val nextChar = allCharacters[nextIdx]
+                                onUpdateRoom { it.copy(activeOcId = nextChar.id, ocName = nextChar.name) }
+                                mascot = LivingRoomMascotStepper.triggerHappyHop(mascot, "♪")
+                            },
+                            modifier = Modifier.testTag("room_role_next"),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "下一个角色",
+                                tint = CottageColors.InkPrimary,
                             )
                         }
                     }
@@ -1064,6 +1236,64 @@ fun OcRoomScreen(
             onDismiss = { showShopModal = false },
             onUpdateRoom = onUpdateRoom,
             onOpenWardrobe = onOpenWardrobe,
+            onNotify = onNotify,
+            onPlayJellyClick = onPlayJellyClick,
+        )
+    }
+
+    if (showBedModal) {
+        RoomBedModal(
+            room = room,
+            onDismiss = { showBedModal = false },
+            onUpdateRoom = onUpdateRoom,
+            onNotify = onNotify,
+            onPlayJellyClick = onPlayJellyClick,
+        )
+    }
+
+    if (showWindowModal) {
+        RoomWindowModal(
+            room = room,
+            onDismiss = { showWindowModal = false },
+            onUpdateRoom = onUpdateRoom,
+            onNotify = onNotify,
+            onPlayJellyClick = onPlayJellyClick,
+        )
+    }
+
+    if (showDisplayModal) {
+        RoomDisplayModal(
+            room = room,
+            onDismiss = { showDisplayModal = false },
+            onPlayJellyClick = onPlayJellyClick,
+        )
+    }
+
+    if (showFishTankModal) {
+        RoomFishTankModal(
+            room = room,
+            onDismiss = { showFishTankModal = false },
+            onUpdateRoom = onUpdateRoom,
+            onNotify = onNotify,
+            onPlayJellyClick = onPlayJellyClick,
+        )
+    }
+
+    if (showStorageModal) {
+        RoomStorageModal(
+            room = room,
+            onDismiss = { showStorageModal = false },
+            onUpdateRoom = onUpdateRoom,
+            onNotify = onNotify,
+            onPlayJellyClick = onPlayJellyClick,
+        )
+    }
+
+    if (showPetsModal) {
+        RoomPetsModal(
+            room = room,
+            onDismiss = { showPetsModal = false },
+            onUpdateRoom = onUpdateRoom,
             onNotify = onNotify,
             onPlayJellyClick = onPlayJellyClick,
         )
@@ -1096,39 +1326,262 @@ fun OcRoomScreen(
     }
 }
 
+/**
+ * 360-degree draggable directional wheel (`方向转盘`) below the room viewport.
+ */
 @Composable
-private fun RoomHotspotBadge(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: Color,
-    onClick: () -> Unit,
+private fun RoomDirectionWheel(
+    onDirectionChanged: (Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = tint.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, CottageColors.HairlineBorder),
+    val density = LocalDensity.current
+    val wheelDp = 104.dp
+    val maxRadiusPx = with(density) { 30.dp.toPx() }
+    var knobOffsetPx by remember { mutableStateOf(Offset.Zero) }
+
+    Box(
+        contentAlignment = Alignment.Center,
         modifier =
             modifier
-                .defaultMinSize(minWidth = 56.dp, minHeight = 56.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .clickable(onClick = onClick),
+                .size(wheelDp)
+                .clip(CircleShape)
+                .background(CottageColors.CardWhite)
+                .border(1.5.dp, CottageColors.HairlineBorder, CircleShape)
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { start ->
+                            val center = Offset(size.width * 0.5f, size.height * 0.5f)
+                            val delta = start - center
+                            val dist = hypot(delta.x.toDouble(), delta.y.toDouble()).toFloat()
+                            val clamped =
+                                if (dist > maxRadiusPx && dist > 1f) {
+                                    delta * (maxRadiusPx / dist)
+                                } else {
+                                    delta
+                                }
+                            knobOffsetPx = clamped
+                            onDirectionChanged(Offset(clamped.x / maxRadiusPx, clamped.y / maxRadiusPx))
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            val next = knobOffsetPx + dragAmount
+                            val dist = hypot(next.x.toDouble(), next.y.toDouble()).toFloat()
+                            val clamped =
+                                if (dist > maxRadiusPx && dist > 1f) {
+                                    next * (maxRadiusPx / dist)
+                                } else {
+                                    next
+                                }
+                            knobOffsetPx = clamped
+                            onDirectionChanged(Offset(clamped.x / maxRadiusPx, clamped.y / maxRadiusPx))
+                        },
+                        onDragEnd = {
+                            knobOffsetPx = Offset.Zero
+                            onDirectionChanged(Offset.Zero)
+                        },
+                        onDragCancel = {
+                            knobOffsetPx = Offset.Zero
+                            onDirectionChanged(Offset.Zero)
+                        },
+                    )
+                },
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-        ) {
-            Icon(icon, contentDescription = label, tint = CottageColors.InkPrimary, modifier = Modifier.size(20.dp))
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = label,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = CottageColors.InkPrimary,
-                maxLines = 1,
-                softWrap = false,
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val r = size.minDimension * 0.5f
+            drawCircle(
+                color = Color(0xFFF1F4FA),
+                radius = r * 0.72f,
             )
+            // Subtle cardinal ticks
+            val dotR = 2.5f
+            drawCircle(Color(0xFFCBD5E1), dotR, Offset(r, r * 0.22f))
+            drawCircle(Color(0xFFCBD5E1), dotR, Offset(r, size.height - r * 0.22f))
+            drawCircle(Color(0xFFCBD5E1), dotR, Offset(r * 0.22f, r))
+            drawCircle(Color(0xFFCBD5E1), dotR, Offset(size.width - r * 0.22f, r))
+        }
+
+        Box(
+            modifier =
+                Modifier
+                    .offset { IntOffset(knobOffsetPx.x.roundToInt(), knobOffsetPx.y.roundToInt()) }
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(CottageColors.AccentPink, Color(0xFFFF477E)),
+                        ),
+                    ).border(2.dp, Color.White, CircleShape),
+        )
+    }
+}
+
+/**
+ * Crisp layered Stardew Valley-style room canvas:
+ * - Upper wall with theme wallpaper + wainscoting stripes + glowing cottage windows + wooden baseboard
+ * - Lower walkable wood floor planks + woven cozy oval rug
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStardewCottageWorld(
+    worldW: Float,
+    worldH: Float,
+    wallpaperId: String,
+) {
+    val wallTopColor: Color
+    val wallBottomColor: Color
+    val stripeColor: Color
+    val windowSkyColor: Color
+    when (wallpaperId) {
+        "wall_mint", "wall_mint_grid", "wall_mint_garden" -> {
+            wallTopColor = Color(0xFFE0F5EC)
+            wallBottomColor = Color(0xFFCDEEE0)
+            stripeColor = Color(0xFFB5E3D0)
+            windowSkyColor = Color(0xFF93E2F7)
+        }
+        "wall_sunset", "wall_cream_sun", "wall_cream" -> {
+            wallTopColor = Color(0xFFFFF0DB)
+            wallBottomColor = Color(0xFFFDE0BE)
+            stripeColor = Color(0xFFF6CEA0)
+            windowSkyColor = Color(0xFFFDB87D)
+        }
+        "wall_berry", "wall_strawberry", "wall_sakura_tea" -> {
+            wallTopColor = Color(0xFFFFE5EE)
+            wallBottomColor = Color(0xFFFCD0DF)
+            stripeColor = Color(0xFFF6B7CD)
+            windowSkyColor = Color(0xFFFDE2EC)
+        }
+        else -> {
+            wallTopColor = Color(0xFFD8E4F8)
+            wallBottomColor = Color(0xFFC3D4F1)
+            stripeColor = Color(0xFFAEBEE3)
+            windowSkyColor = Color(0xFF28375E)
         }
     }
+
+    val wallH = worldH * 0.48f
+    // Upper wall gradient
+    drawRect(
+        brush = Brush.verticalGradient(listOf(wallTopColor, wallBottomColor), startY = 0f, endY = wallH),
+        topLeft = Offset.Zero,
+        size = Size(worldW, wallH),
+    )
+
+    // Subtle vertical wallpaper stripes
+    val stripeStep = worldW / 18f
+    var sx = stripeStep * 0.5f
+    while (sx < worldW) {
+        drawRect(
+            color = stripeColor.copy(alpha = 0.25f),
+            topLeft = Offset(sx, 0f),
+            size = Size(stripeStep * 0.22f, wallH),
+        )
+        sx += stripeStep
+    }
+
+    // Two cozy cottage windows along the back wall
+    listOf(0.28f, 0.56f).forEach { wxFrac ->
+        val winW = worldW * 0.12f
+        val winH = wallH * 0.46f
+        val wx = worldW * wxFrac - winW * 0.5f
+        val wy = wallH * 0.20f
+        drawRoundRect(
+            color = CottageColors.WoodTrim,
+            topLeft = Offset(wx - 6f, wy - 6f),
+            size = Size(winW + 12f, winH + 12f),
+            cornerRadius = CornerRadius(12f, 12f),
+        )
+        drawRoundRect(
+            color = windowSkyColor,
+            topLeft = Offset(wx, wy),
+            size = Size(winW, winH),
+            cornerRadius = CornerRadius(8f, 8f),
+        )
+        // Window mullions
+        drawRect(
+            color = CottageColors.WoodTrim,
+            topLeft = Offset(wx + winW * 0.5f - 2f, wy),
+            size = Size(4f, winH),
+        )
+        drawRect(
+            color = CottageColors.WoodTrim,
+            topLeft = Offset(wx, wy + winH * 0.52f - 2f),
+            size = Size(winW, 4f),
+        )
+        // Window sill
+        drawRoundRect(
+            color = CottageColors.Baseboard,
+            topLeft = Offset(wx - 10f, wy + winH + 2f),
+            size = Size(winW + 20f, 8f),
+            cornerRadius = CornerRadius(4f, 4f),
+        )
+    }
+
+    // Baseboard molding separating wall and walkable wood floor
+    drawRect(
+        color = CottageColors.Baseboard,
+        topLeft = Offset(0f, wallH - 14f),
+        size = Size(worldW, 18f),
+    )
+    drawRect(
+        color = CottageColors.WoodTrim,
+        topLeft = Offset(0f, wallH + 2f),
+        size = Size(worldW, 4f),
+    )
+
+    // Lower Stardew-style warm wooden plank floor
+    val floorY = wallH + 4f
+    val floorH = worldH - floorY
+    drawRect(
+        color = CottageColors.WoodPlankLight,
+        topLeft = Offset(0f, floorY),
+        size = Size(worldW, floorH),
+    )
+
+    val rowCount = 7
+    val rowH = floorH / rowCount
+    for (r in 0 until rowCount) {
+        val ry = floorY + r * rowH
+        if (r % 2 == 1) {
+            drawRect(
+                color = CottageColors.WoodPlankMid.copy(alpha = 0.5f),
+                topLeft = Offset(0f, ry),
+                size = Size(worldW, rowH),
+            )
+        }
+        drawLine(
+            color = CottageColors.WoodTrim.copy(alpha = 0.25f),
+            start = Offset(0f, ry),
+            end = Offset(worldW, ry),
+            strokeWidth = 2f,
+        )
+        val plankW = worldW / 6f
+        val offset = if (r % 2 == 0) 0f else plankW * 0.5f
+        var px = offset
+        while (px < worldW) {
+            drawLine(
+                color = CottageColors.WoodTrim.copy(alpha = 0.20f),
+                start = Offset(px, ry),
+                end = Offset(px, ry + rowH),
+                strokeWidth = 1.5f,
+            )
+            px += plankW
+        }
+    }
+
+    // Cozy woven central rug
+    val rugLeft = worldW * 0.25f
+    val rugTop = worldH * 0.58f
+    val rugW = worldW * 0.44f
+    val rugH = worldH * 0.27f
+    drawRoundRect(
+        color = Color(0xFFFFE5DC),
+        topLeft = Offset(rugLeft, rugTop),
+        size = Size(rugW, rugH),
+        cornerRadius = CornerRadius(24f, 24f),
+    )
+    drawRoundRect(
+        color = Color(0xFFF6B6A5),
+        topLeft = Offset(rugLeft + 10f, rugTop + 10f),
+        size = Size(rugW - 20f, rugH - 20f),
+        cornerRadius = CornerRadius(18f, 18f),
+        style = Stroke(width = 3f),
+    )
 }

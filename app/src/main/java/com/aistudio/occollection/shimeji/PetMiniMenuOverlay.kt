@@ -7,12 +7,15 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import com.aistudio.occollection.core.model.CustomShimejiIdleAction
 import com.aistudio.occollection.core.model.ShimejiSettings
 import com.aistudio.occollection.core.model.SingingPetSettings
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
@@ -21,6 +24,7 @@ import kotlin.math.roundToInt
  */
 object ShimejiPoseLockModes {
     const val FREE = "FREE"
+    const val APPEAR = "APPEAR"
     const val WALK = "WALK"
     const val SIT = "SIT"
     const val PEEK_SIDE = "PEEK_SIDE"
@@ -29,17 +33,27 @@ object ShimejiPoseLockModes {
     const val IDLE_SPIN = "IDLE_SPIN"
     const val SLEEP = "SLEEP"
     const val SIT_SWING_LEGS = "SIT_SWING_LEGS"
+    const val CUSTOM_PREFIX = "CUSTOM:"
+
+    fun customMode(id: String): String = "$CUSTOM_PREFIX$id"
+
+    fun parseCustomId(mode: String?): String? =
+        mode
+            ?.takeIf { it.startsWith(CUSTOM_PREFIX) }
+            ?.removePrefix(CUSTOM_PREFIX)
+            ?.takeIf { it.isNotBlank() }
 
     val allOptions: List<Pair<String, String>> =
         listOf(
             FREE to "自由活动",
+            APPEAR to "出场",
             WALK to "走动",
             PEEK_SIDE to "侧边探头",
             HANG to "悬挂",
             SLEEP to "睡觉",
             SIT to "坐下",
             SIT_SWING_LEGS to "坐下晃腿",
-            IDLE_SPIN to "撞棍子",
+            IDLE_SPIN to "转棍子",
             PEEK_BOTTOM to "下方探头",
         )
 }
@@ -157,6 +171,7 @@ private fun buildRetroMenuRoot(
     context: Context,
     title: String,
     headerColor: Int,
+    onDragMenu: (dx: Int, dy: Int) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
 ): Pair<LinearLayout, LinearLayout> {
     val root =
@@ -210,6 +225,39 @@ private fun buildRetroMenuRoot(
         closeBtn,
         LinearLayout.LayoutParams(context.dp(34f), context.dp(30f)),
     )
+
+    var lastRawX = 0f
+    var lastRawY = 0f
+    var draggingTitle = false
+    titleBar.setOnTouchListener { _, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                lastRawX = event.rawX
+                lastRawY = event.rawY
+                draggingTitle = true
+                true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (draggingTitle) {
+                    val dx = (event.rawX - lastRawX).roundToInt()
+                    val dy = (event.rawY - lastRawY).roundToInt()
+                    if (dx != 0 || dy != 0) {
+                        lastRawX += dx
+                        lastRawY += dy
+                        onDragMenu(dx, dy)
+                    }
+                }
+                true
+            }
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL,
+            -> {
+                draggingTitle = false
+                true
+            }
+            else -> false
+        }
+    }
 
     val body =
         LinearLayout(context).apply {
@@ -358,6 +406,8 @@ internal fun buildShimejiMiniMenuView(
     activeRoles: List<String>,
     initialSelectedRoleId: String,
     initialSettings: ShimejiSettings,
+    customIdleActions: List<CustomShimejiIdleAction> = emptyList(),
+    onDragMenu: (dx: Int, dy: Int) -> Unit = { _, _ -> },
     onSettingsChanged: (ShimejiSettings) -> Unit,
     onRoleActionTriggered: (roleId: String, actionMode: String) -> Unit,
     onTriggerPairHug: (initiatorRoleId: String, targetRoleId: String) -> Unit,
@@ -368,11 +418,12 @@ internal fun buildShimejiMiniMenuView(
     var current = initialSettings
     val roles = activeRoles.ifEmpty { listOf(ShimejiRoleIds.ROLE_A) }
     var selectedRoleId = if (initialSelectedRoleId in roles) initialSelectedRoleId else roles.first()
+    var actionPage = 0
     var showHugPicker = false
     var hugInitiator = selectedRoleId
     var hugReceiver = roles.firstOrNull { it != hugInitiator } ?: ""
 
-    val (root, body) = buildRetroMenuRoot(context, "桌宠动作菜单", PetMenuPalette.HeaderPink, onDismiss)
+    val (root, body) = buildRetroMenuRoot(context, "桌宠动作菜单", PetMenuPalette.HeaderPink, onDragMenu, onDismiss)
 
     // 1. Top "当前操作角色" dropdown switcher bar
     lateinit var refreshMenuForSelectedRole: () -> Unit
@@ -385,6 +436,7 @@ internal fun buildShimejiMiniMenuView(
             accentColor = PetMenuPalette.ActiveYellow,
         ) { nextRoleId ->
             selectedRoleId = nextRoleId
+            actionPage = 0
             hugInitiator = nextRoleId
             if (hugReceiver == hugInitiator || hugReceiver !in roles) {
                 hugReceiver = roles.firstOrNull { it != hugInitiator } ?: ""
@@ -400,42 +452,51 @@ internal fun buildShimejiMiniMenuView(
 
     val hintText =
         TextView(context).apply {
-            text = "动作与大小设置仅对当前选中角色生效"
+            text = "动作与大小设置仅对当前选中角色生效 · 按住标题栏可拖动菜单"
             textSize = 10f
             setTextColor(PetMenuPalette.TextMuted)
             setPadding(0, 0, 0, context.dp(6f))
         }
     body.addView(hintText)
 
-    // 2. Single-role actions grid (3 columns compact, fits 9 actions cleanly)
-    val poseButtons = mutableMapOf<String, TextView>()
-    val options = ShimejiPoseLockModes.allOptions
-    for (i in options.indices step 3) {
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        for (col in 0 until 3) {
-            val idx = i + col
-            if (idx < options.size) {
-                val (mode, label) = options[idx]
-                val btn =
-                    makeChipButton(context, label, PetMenuPalette.ChipNeutral, minHeightDp = 36f) {
-                        current = current.updateRole(selectedRoleId) { it.copy(poseLockMode = mode) }
-                        refreshMenuForSelectedRole()
-                        onSettingsChanged(current)
-                        onRoleActionTriggered(selectedRoleId, mode)
-                    }
-                poseButtons[mode] = btn
-                row.addView(
-                    btn,
-                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        if (col > 0) leftMargin = context.dp(3f)
-                        if (col < 2 && idx + 1 < options.size) rightMargin = context.dp(3f)
-                        bottomMargin = context.dp(5f)
-                    },
-                )
+    // 2. Single-role actions 3x3 9-grid container + pagination bar
+    val actionsGridContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    body.addView(actionsGridContainer)
+
+    val pageBar =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+    val prevPageBtn =
+        makeChipButton(context, "上一页", PetMenuPalette.ChipNeutral, minHeightDp = 30f) {
+            if (actionPage > 0) {
+                actionPage -= 1
+                refreshMenuForSelectedRole()
             }
         }
-        body.addView(row)
-    }
+    val pageLabel =
+        TextView(context).apply {
+            textSize = 11f
+            setTextColor(PetMenuPalette.TextMuted)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+    val nextPageBtn =
+        makeChipButton(context, "下一页", PetMenuPalette.ChipNeutral, minHeightDp = 30f) {
+            actionPage += 1
+            refreshMenuForSelectedRole()
+        }
+    pageBar.addView(prevPageBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    pageBar.addView(pageLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.75f))
+    pageBar.addView(nextPageBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    body.addView(
+        pageBar,
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = context.dp(6f)
+        },
+    )
 
     // 3. Dual-role hug picker (expandable inline)
     val hugPanel =
@@ -613,16 +674,66 @@ internal fun buildShimejiMiniMenuView(
 
     refreshMenuForSelectedRole = {
         val rc = current.configFor(selectedRoleId)
-        poseButtons.forEach { (mode, btn) ->
-            val selected = rc.poseLockMode == mode
-            btn.background =
-                buildFlatBorderBox(
-                    context,
-                    if (selected) PetMenuPalette.ActiveYellow else PetMenuPalette.ChipNeutral,
-                    borderDp = 2f,
-                    radiusDp = 8f,
-                )
+        val roleCustom =
+            customIdleActions
+                .filter { it.roleId == selectedRoleId }
+                .map { ShimejiPoseLockModes.customMode(it.id) to it.name }
+        val allActions = ShimejiPoseLockModes.allOptions + roleCustom
+        val totalPages = ((allActions.size + 8) / 9).coerceAtLeast(1)
+        actionPage = actionPage.coerceIn(0, totalPages - 1)
+        val pageStart = actionPage * 9
+        val pageItems = allActions.subList(pageStart, minOf(allActions.size, pageStart + 9))
+
+        actionsGridContainer.removeAllViews()
+        for (i in pageItems.indices step 3) {
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            for (col in 0 until 3) {
+                val idx = i + col
+                if (idx < pageItems.size) {
+                    val (mode, label) = pageItems[idx]
+                    val selected = rc.poseLockMode == mode
+                    val btn =
+                        makeChipButton(
+                            context = context,
+                            label = label,
+                            fillColor = if (selected) PetMenuPalette.ActiveYellow else PetMenuPalette.ChipNeutral,
+                            minHeightDp = 36f,
+                        ) {
+                            current = current.updateRole(selectedRoleId) { it.copy(poseLockMode = mode) }
+                            refreshMenuForSelectedRole()
+                            onSettingsChanged(current)
+                            onRoleActionTriggered(selectedRoleId, mode)
+                        }
+                    row.addView(
+                        btn,
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            if (col > 0) leftMargin = context.dp(3f)
+                            if (col < 2) rightMargin = context.dp(3f)
+                            bottomMargin = context.dp(5f)
+                        },
+                    )
+                } else {
+                    row.addView(
+                        View(context),
+                        LinearLayout.LayoutParams(0, context.dp(36f), 1f).apply {
+                            if (col > 0) leftMargin = context.dp(3f)
+                            if (col < 2) rightMargin = context.dp(3f)
+                        },
+                    )
+                }
+            }
+            actionsGridContainer.addView(row)
         }
+
+        if (totalPages > 1) {
+            pageBar.visibility = View.VISIBLE
+            pageLabel.text = "${actionPage + 1}/$totalPages"
+            prevPageBtn.alpha = if (actionPage > 0) 1f else 0.45f
+            nextPageBtn.alpha = if (actionPage < totalPages - 1) 1f else 0.45f
+        } else {
+            pageBar.visibility = View.GONE
+        }
+
         val sz = rc.sizeDp.coerceIn(52f, 180f)
         sizeLabel.text = "桌宠大小 ${sz.roundToInt()} dp"
         sizeSeek.progress = (sz.roundToInt() - 52).coerceIn(0, 128)
@@ -693,6 +804,7 @@ internal fun buildSingingPetMiniMenuView(
     activeRoles: List<String>,
     initialSelectedRoleId: String,
     initialSettings: SingingPetSettings,
+    onDragMenu: (dx: Int, dy: Int) -> Unit = { _, _ -> },
     onSettingsChanged: (SingingPetSettings) -> Unit,
     onCloseCurrentRole: (roleId: String) -> Unit,
     onCloseAll: () -> Unit,
@@ -702,7 +814,7 @@ internal fun buildSingingPetMiniMenuView(
     val roles = activeRoles.ifEmpty { listOf(ShimejiRoleIds.ROLE_A) }
     var selectedRoleId = if (initialSelectedRoleId in roles) initialSelectedRoleId else roles.first()
 
-    val (root, body) = buildRetroMenuRoot(context, "歌唱桌宠菜单", PetMenuPalette.HeaderSky, onDismiss)
+    val (root, body) = buildRetroMenuRoot(context, "歌唱桌宠菜单", PetMenuPalette.HeaderSky, onDragMenu, onDismiss)
 
     lateinit var refreshRoleControls: () -> Unit
 

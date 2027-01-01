@@ -48,6 +48,7 @@ import com.aistudio.occollection.core.jelly.JellyPalette
 import com.aistudio.occollection.core.model.OcOutfitConfig
 import com.aistudio.occollection.shimeji.CozySittingOcRenderer
 import com.aistudio.occollection.shimeji.OcAppearanceSpec
+import com.aistudio.occollection.shimeji.ShimejiAnimState
 import com.aistudio.occollection.shimeji.VowelShape
 
 @Composable
@@ -55,6 +56,8 @@ fun OcPetGameScreen(
     ocName: String,
     activeOcId: String,
     outfit: OcOutfitConfig,
+    roomMascotStyle: String = "shimeji",
+    earStyleId: String = "ears_none",
     highScore: Int,
     onPlayCareSfx: () -> Unit,
     onPlayHappySfx: () -> Unit,
@@ -185,23 +188,21 @@ fun OcPetGameScreen(
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Canvas(modifier = Modifier.size(210.dp)) {
-                    drawIntoCanvas { canvas ->
-                        CozySittingOcRenderer.draw(
-                            canvas = canvas.nativeCanvas,
-                            width = size.width,
-                            height = size.height,
-                            appearance = appearance,
-                            vowel = activeVowel,
-                            isBlinking = blink,
-                            swayPhase = swayPhase,
-                            singIntensity = if (singTimer > 0f) 0.7f else 0.15f,
-                            facingRight = true,
-                            holdingConsole = false,
-                            showMusicNotes = singTimer > 0f,
-                        )
-                    }
-                }
+                ActiveOcCharacterCanvas(
+                    activeOcId = activeOcId,
+                    appearance = appearance,
+                    roomMascotStyle = roomMascotStyle,
+                    shimejiAnimState = if (singTimer > 0f) ShimejiAnimState.IDLE_SPIN else ShimejiAnimState.STAND,
+                    vowel = activeVowel,
+                    isBlinking = blink,
+                    swayPhase = swayPhase,
+                    singIntensity = if (singTimer > 0f) 0.7f else 0.15f,
+                    facingRight = true,
+                    holdingConsole = false,
+                    showMusicNotes = singTimer > 0f,
+                    earStyleId = earStyleId,
+                    modifier = Modifier.size(210.dp),
+                )
                 Text(statusText, fontWeight = FontWeight.Bold, color = JellyPalette.InkDeep, fontSize = 14.sp)
             }
         }

@@ -48,6 +48,7 @@ import com.aistudio.occollection.core.model.OcOutfitConfig
 import com.aistudio.occollection.core.model.OcRoomState
 import com.aistudio.occollection.shimeji.CozySittingOcRenderer
 import com.aistudio.occollection.shimeji.OcAppearanceSpec
+import com.aistudio.occollection.shimeji.ShimejiAnimState
 import com.aistudio.occollection.shimeji.VowelShape
 import kotlin.random.Random
 
@@ -160,21 +161,21 @@ fun OcDressupChallengeGameScreen(
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Canvas(modifier = Modifier.size(165.dp)) {
-                drawIntoCanvas { canvas ->
-                    CozySittingOcRenderer.draw(
-                        canvas = canvas.nativeCanvas,
-                        width = size.width,
-                        height = size.height,
-                        appearance = appearance,
-                        vowel = VowelShape.A,
-                        isBlinking = false,
-                        swayPhase = swayPhase,
-                        singIntensity = 0.4f,
-                        facingRight = true,
-                    )
-                }
-            }
+            ActiveOcCharacterCanvas(
+                activeOcId = roomState.activeOcId,
+                appearance = appearance,
+                roomMascotStyle = roomState.roomMascotStyle,
+                shimejiAnimState = ShimejiAnimState.STAND,
+                vowel = VowelShape.A,
+                isBlinking = false,
+                swayPhase = swayPhase,
+                singIntensity = 0.4f,
+                facingRight = true,
+                holdingConsole = false,
+                showMusicNotes = false,
+                earStyleId = roomState.earStyleId,
+                modifier = Modifier.size(165.dp),
+            )
         }
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

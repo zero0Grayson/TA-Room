@@ -212,13 +212,24 @@ class SingingPetDesktopService : Service() {
         dismissMiniMenu()
         val bounds = resolveScreenBounds(this)
         val menuW = (bounds.density * 260f).roundToInt().coerceAtMost((bounds.widthPx - 24f * bounds.density).roundToInt())
+        val maxMenuX = (bounds.widthPx - menuW).roundToInt().coerceAtLeast(0)
+        val maxMenuY = (bounds.heightPx - bounds.density * 220f).roundToInt().coerceAtLeast(0)
         val activeRoles = enabledSingingRolesFrom(currentSettings)
+        lateinit var menuLpRef: WindowManager.LayoutParams
         val view =
             buildSingingPetMiniMenuView(
                 context = this,
                 activeRoles = activeRoles,
                 initialSelectedRoleId = sourceRoleId,
                 initialSettings = currentSettings,
+                onDragMenu = { dx, dy ->
+                    val v = menuView ?: return@buildSingingPetMiniMenuView
+                    if (v.isAttachedToWindow) {
+                        menuLpRef.x = (menuLpRef.x + dx).coerceIn(0, maxMenuX)
+                        menuLpRef.y = (menuLpRef.y + dy).coerceIn(0, maxMenuY)
+                        runCatching { wm.updateViewLayout(v, menuLpRef) }
+                    }
+                },
                 onSettingsChanged = { updated -> applyMenuSettings(updated) },
                 onCloseCurrentRole = { roleToClose ->
                     val next = currentSettings.withRoleEnabled(roleToClose, false)
@@ -257,6 +268,7 @@ class SingingPetDesktopService : Service() {
                 x = mx
                 y = my
             }
+        menuLpRef = lp
         menuView = view
         menuLp = lp
         safeAddView(wm, view, lp)

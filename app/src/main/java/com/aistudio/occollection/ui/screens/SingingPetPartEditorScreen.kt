@@ -64,22 +64,27 @@ import com.aistudio.occollection.shimeji.VowelShape
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+
 private data class SingingPartSlotSpec(
     val key: String,
     val label: String,
-    val hint: String,
 )
 
 private val SINGING_PART_SLOTS =
     listOf(
-        SingingPartSlotSpec("base", "基础身体立绘", "256×256 透明 PNG"),
-        SingingPartSlotSpec("blink", "闭眼眨眼帧", "与基础立绘对齐"),
-        SingingPartSlotSpec("mouth_a", "口型 A", "张嘴发音帧"),
-        SingingPartSlotSpec("mouth_e", "口型 E", "微笑扁口型帧"),
-        SingingPartSlotSpec("mouth_i", "口型 I", "扁平微笑帧"),
-        SingingPartSlotSpec("mouth_o", "口型 O", "圆口型帧"),
-        SingingPartSlotSpec("mouth_u", "口型 U", "嘟嘴小圆帧"),
-        SingingPartSlotSpec("accessory_ears", "兽耳与头饰层", "会随呼吸一起微动"),
+        SingingPartSlotSpec("base", "基础身体立绘"),
+        SingingPartSlotSpec("blink", "闭眼眨眼帧"),
+        SingingPartSlotSpec("mouth_a", "口型 A"),
+        SingingPartSlotSpec("mouth_e", "口型 E"),
+        SingingPartSlotSpec("mouth_i", "口型 I"),
+        SingingPartSlotSpec("mouth_o", "口型 O"),
+        SingingPartSlotSpec("mouth_u", "口型 U"),
+        SingingPartSlotSpec("accessory_ears", "兽耳与头饰层"),
     )
 
 /**
@@ -335,7 +340,32 @@ fun SingingPetPartEditorScreen(
                 }
             }
 
-            // Lower list of part slots
+            // Spec note banner for canvas size & custom ear layer
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFEEF4FF),
+                border = BorderStroke(1.dp, Color(0xFFD6E4FF)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "画布规格：全部 8 个部件统一为 256×256 透明底 PNG，位置对齐画布。",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF1E2433),
+                    )
+                    Text(
+                        text = "「兽耳与头饰层」为可选自定义兽耳/头饰部件，上传后会覆盖房间默认兽耳并随呼吸微动。",
+                        fontSize = 11.sp,
+                        color = Color(0xFF475569),
+                    )
+                }
+            }
+
+            // Lower list of part slots with actual thumbnail previews
             Column(
                 modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -345,6 +375,16 @@ fun SingingPetPartEditorScreen(
                         remember(selectedRoleId, slot.key, assetRefreshTick) {
                             SingingPetSpriteRepository.hasCustomPart(context, selectedRoleId, slot.key)
                         }
+                    val previewBmp =
+                        remember(selectedRoleId, slot.key, assetRefreshTick) {
+                            assetPipeline.resolveSingingPartPreviewBitmap(selectedRoleId, slot.key)
+                        }
+                    val statusLabel =
+                        when {
+                            hasCustom -> "已自定义"
+                            previewBmp != null -> "默认素材"
+                            else -> "未上传"
+                        }
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = Color.White,
@@ -352,17 +392,60 @@ fun SingingPetPartEditorScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(slot.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E2433))
-                                Text(
-                                    text = if (hasCustom) "已使用自定义图片" else slot.hint,
-                                    fontSize = 11.sp,
-                                    color = if (hasCustom) Color(0xFF10B981) else Color(0xFF647087),
-                                )
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFFF1F4FA),
+                                    border = BorderStroke(1.dp, Color(0xFFE5E9F2)),
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    if (previewBmp != null) {
+                                        Image(
+                                            bitmap = previewBmp.asImageBitmap(),
+                                            contentDescription = "${slot.label} 预览图",
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.fillMaxSize().padding(3.dp),
+                                        )
+                                    } else {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                            Text(
+                                                text = "空",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color(0xFF94A3B8),
+                                            )
+                                        }
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = slot.label,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF1E2433),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = statusLabel,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color =
+                                            when {
+                                                hasCustom -> Color(0xFF10B981)
+                                                previewBmp != null -> Color(0xFF475569)
+                                                else -> Color(0xFF94A3B8)
+                                            },
+                                    )
+                                }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (hasCustom) {

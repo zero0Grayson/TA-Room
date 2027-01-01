@@ -117,15 +117,26 @@ fun ShimejiFrameEditorScreen(
     suspend fun reloadLocalFrames() {
         val list =
             withContext(Dispatchers.IO) {
-                if (targetType == "state") {
-                    assetPipeline.seedUserFramesFromBundledIfEmpty(
-                        roleId = roleId,
-                        folderKey = targetKey,
-                        chineseFolderKey = chineseFolderKey,
-                        targetDir = targetDir,
-                    )
-                } else {
-                    assetPipeline.listShimejiUserFrameFiles(targetDir)
+                when (targetType) {
+                    "state" ->
+                        assetPipeline.seedUserFramesFromBundledIfEmpty(
+                            roleId = roleId,
+                            folderKey = targetKey,
+                            chineseFolderKey = chineseFolderKey,
+                            targetDir = targetDir,
+                        )
+                    "pair" -> {
+                        val parts = targetKey.split("|")
+                        val pairKey = parts.getOrElse(0) { "role_a__role_b" }
+                        val phase = parts.getOrElse(1) { "hug" }
+                        assetPipeline.seedPairPhaseFramesFromBundledIfEmpty(
+                            pairKey = pairKey,
+                            roleId = roleId,
+                            phase = phase,
+                            targetDir = targetDir,
+                        )
+                    }
+                    else -> assetPipeline.listShimejiUserFrameFiles(targetDir)
                 }
             }
         val decodedMap =

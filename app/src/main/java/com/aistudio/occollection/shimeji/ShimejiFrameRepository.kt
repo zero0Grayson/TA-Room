@@ -198,7 +198,13 @@ class ShimejiFrameRepository(
             pairHugCache[cacheKey] = loaded
             return loaded
         }
-        return spriteCache[fallbackState].orEmpty()
+        val base = spriteCache[fallbackState].orEmpty()
+        if (base.isNotEmpty()) return base
+        return if (fallbackState == ShimejiAnimState.INTERACT_WAIT) {
+            spriteCache[ShimejiAnimState.STAND].orEmpty()
+        } else {
+            emptyList()
+        }
     }
 
     fun getFrames(state: ShimejiAnimState): List<Bitmap> = getSpriteFrames(state).map { it.bitmap }

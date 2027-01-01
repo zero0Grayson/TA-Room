@@ -74,6 +74,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.foundation.Image
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -115,7 +120,6 @@ private object SettingsCream {
 }
 
 private enum class SettingsCategory(val label: String) {
-    ALL("全部"),
     CHARACTER("房间角色"),
     OVERLAY("桌宠"),
     AUDIO("声音"),
@@ -124,11 +128,6 @@ private enum class SettingsCategory(val label: String) {
 
 /**
  * Clean Accordion Settings & Asset Studio opened from the top-right Room Settings button.
- * - Clean labels with zero parenthetical remarks
- * - Decoupled Shimeji role switches (roleA..roleD + independent master toggle)
- * - Editable per-role Room tap dialogues
- * - Shimeji Action Frame Editor launch, Multi-role Interaction phase editing, and Custom Ground-Idle Actions
- * - Singing Pet Parts & Preview Editor launch
  */
 @Composable
 fun CollectionSettingsScreen(
@@ -140,6 +139,7 @@ fun CollectionSettingsScreen(
     hasAudioSpectrumPermission: Boolean,
     assetRefreshTick: Int,
     resolveAssets: (String) -> List<ResolvedAssetEntry>,
+    resolvePairPhasePreview: (roleId: String, partnerRoleId: String, phase: String) -> android.graphics.Bitmap? = { _, _, _ -> null },
     onSetMasterVolume: (Float) -> Unit,
     onSetJellyEnabled: (Boolean) -> Unit,
     onSetDefaultElasticity: (Float) -> Unit,
@@ -154,6 +154,8 @@ fun CollectionSettingsScreen(
     onUpsertCustomIdleAction: (CustomShimejiIdleAction) -> Unit,
     onDeleteCustomIdleAction: (CustomShimejiIdleAction) -> Unit,
     onRenameCustomIdleAction: (String, String) -> Unit,
+    onAutoImportShimejiByFilename: (roleId: String, uris: List<Uri>) -> Unit = { _, _ -> },
+    onExportRoleAssetsZip: (roleId: String, roleName: String, outputUri: Uri) -> Unit = { _, _, _ -> },
     onRenameRole: (roleId: String, newName: String) -> Unit = { _, _ -> },
     onCreateCustomRole: (
         name: String,
@@ -182,7 +184,7 @@ fun CollectionSettingsScreen(
 ) {
     val context = LocalContext.current
 
-    var selectedCategory by remember { mutableStateOf(SettingsCategory.ALL) }
+    var selectedCategory by remember { mutableStateOf(SettingsCategory.CHARACTER) }
     var expandedIds by remember { mutableStateOf(emptySet<String>()) }
 
     fun toggleAccordion(id: String) {
@@ -239,6 +241,8 @@ fun CollectionSettingsScreen(
     var pendingAudioSlot by remember { mutableStateOf<AudioSlotKind?>(null) }
     var pendingAssetSlot by remember { mutableStateOf<AssetSlotSpec?>(null) }
     var presetNameInput by remember { mutableStateOf("") }
+    var exportRoleId by remember { mutableStateOf(state.ocRoomState.activeOcId) }
+    var exportRoleDropdownOpen by remember { mutableStateOf(false) }
 
     val audioPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -257,6 +261,19 @@ fun CollectionSettingsScreen(
             val spec = pendingAssetSlot
             pendingAssetSlot = null
             if (uri != null && spec != null) onImportAssetSlot(uri, spec)
+        }
+    val shimejiAutoImportPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) {
+                onAutoImportShimejiByFilename(frameRoleId, uris)
+            }
+        }
+    val exportZipLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+            if (uri != null) {
+                val targetName = allCharacters.find { it.id == exportRoleId }?.name ?: exportRoleId
+                onExportRoleAssetsZip(exportRoleId, targetName, uri)
+            }
         }
 
     val playableAudioGames = remember { GameRegistry.allGames.filter { it.id != GameRegistry.GAME_NIGHT_PATROL } }
@@ -376,7 +393,7 @@ fun CollectionSettingsScreen(
             }
 
             // 1. 房间角色选择 & 角色管理
-            if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.CHARACTER) {
+            if (selectedCategory == SettingsCategory.CHARACTER) {
                 val activeDisplayName = allCharacters.find { it.id == state.ocRoomState.activeOcId }?.name ?: state.ocRoomState.ocName
                 AccordionPanel(
                     title = "房间角色选择与命名",
@@ -477,7 +494,7 @@ fun CollectionSettingsScreen(
             }
 
             // 2. 点击台词编辑 (Custom Quotes per Role)
-            if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.CHARACTER) {
+            if (selectedCategory == SettingsCategory.CHARACTER) {
                 val quoteRoleSpec = allCharacters.find { it.id == quoteRoleId } ?: allCharacters.first()
                 val customList = state.ocRoomState.customQuotesByRole[quoteRoleId]
                 val effectiveLines = customList?.takeIf { it.isNotEmpty() } ?: quoteRoleSpec.quoteList
@@ -586,7 +603,7 @@ fun CollectionSettingsScreen(
             }
 
             // 3. 房间主题
-            if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.CHARACTER) {
+            if (selectedCategory == SettingsCategory.CHARACTER) {
                 AccordionPanel(
                     title = "房间主题",
                     subtitle =
@@ -642,7 +659,7 @@ fun CollectionSettingsScreen(
             }
 
             // 4. Shimeji 桌宠 (Decoupled switches, clean titles)
-            if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.OVERLAY) {
+            if (selectedCategory == SettingsCategory.OVERLAY) {
                 val maxPairs = maxConcurrentHugInitiators(activeShimejiCount)
                 AccordionPanel(
                     title = "Shimeji 桌宠",
@@ -812,7 +829,7 @@ fun CollectionSettingsScreen(
             }
 
             // 5. 歌唱对口型桌宠
-            if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.OVERLAY) {
+            if (selectedCategory == SettingsCategory.OVERLAY) {
                 val activeSingingRoles =
                     remember(
                         state.singingPetSettings.roleAEnabled,
@@ -1021,7 +1038,7 @@ fun CollectionSettingsScreen(
             }
 
             // 6. Sound & Interaction
-            if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.AUDIO) {
+            if (selectedCategory == SettingsCategory.AUDIO) {
                 AccordionPanel(
                     title = "声音与互动",
                     subtitle = "音量 ${(state.masterVolume * 100).toInt()}% · 弹性 ${(state.defaultElasticity * 100).toInt()}%",
@@ -1053,7 +1070,7 @@ fun CollectionSettingsScreen(
             }
 
             // 7. 分游戏独立音频
-            if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.AUDIO) {
+            if (selectedCategory == SettingsCategory.AUDIO) {
                 AccordionPanel(
                     title = "分游戏独立音频",
                     subtitle = currentAudioGameTitle,
@@ -1194,7 +1211,7 @@ fun CollectionSettingsScreen(
             }
 
             // 8. Shimeji 动作帧管理 (Role Dropdown -> Editor Screen, Multi-role Interactions, Custom Idle Actions)
-            if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.ASSETS) {
+            if (selectedCategory == SettingsCategory.ASSETS) {
                 val frameRoleSpec = allCharacters.find { it.id == frameRoleId } ?: allCharacters.first()
                 val partnerCandidates = allCharacters.filter { it.id != frameRoleId }
                 val effectivePartnerId = if (partnerCandidates.any { it.id == partnerRoleId }) partnerRoleId else partnerCandidates.first().id
@@ -1224,6 +1241,22 @@ fun CollectionSettingsScreen(
                             frameRoleId = id
                             frameRoleDropdownOpen = false
                         },
+                    )
+
+                    ActionPillButton(
+                        text = "一键多图按文件名自动导入",
+                        icon = Icons.Filled.AutoAwesome,
+                        bgColor = Color(0xFFEEF4FF),
+                        onClick = {
+                            onPlayJellyClick()
+                            shimejiAutoImportPicker.launch(arrayOf("image/*"))
+                        },
+                        testTag = "settings_shimeji_auto_import_btn",
+                    )
+                    Text(
+                        text = "可同时多选图片，按文件名（如 走路、站立、shime1..shime46、walk 等）自动分类放入对应动作。",
+                        fontSize = 11.sp,
+                        color = SettingsCream.InkSub,
                     )
 
                     Text("基础动作（点击进入预览与编辑）", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = SettingsCream.InkSub)
@@ -1287,7 +1320,7 @@ fun CollectionSettingsScreen(
 
                     HorizontalDivider(color = SettingsCream.Hairline, thickness = 1.dp)
 
-                    // Multi-role interaction phases
+                    // Multi-role interaction phases (Wait + Hug with bitmap previews; partner runs with WALK)
                     Text("多人互动", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SettingsCream.Ink)
                     DropdownSelectorRow(
                         label = "互动对象",
@@ -1301,17 +1334,27 @@ fun CollectionSettingsScreen(
                             partnerDropdownOpen = false
                         },
                     )
+                    Text(
+                        text = "跑来互动已默认复用角色走路动作，此处可预览并编辑「等待互动」与「拥抱互动」。",
+                        fontSize = 11.sp,
+                        color = SettingsCream.InkSub,
+                    )
                     val pairKey = ShimejiRoleIds.pairKey(frameRoleId, effectivePartnerId)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("wait" to "等待互动", "approach" to "跑来互动", "hug" to "拥抱互动").forEach { (phase, label) ->
+                        listOf("wait" to "等待互动", "hug" to "拥抱互动").forEach { (phase, label) ->
+                            val previewBmp =
+                                remember(frameRoleId, effectivePartnerId, phase, assetRefreshTick) {
+                                    resolvePairPhasePreview(frameRoleId, effectivePartnerId, phase)
+                                }
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 color = Color(0xFFECF4FF),
+                                border = BorderStroke(1.dp, Color(0xFFD6E4FF)),
                                 modifier =
                                     Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .defaultMinSize(minHeight = 68.dp)
+                                        .clip(RoundedCornerShape(14.dp))
                                         .clickable {
                                             onPlayJellyClick()
                                             onOpenShimejiFrameEditor(
@@ -1323,8 +1366,39 @@ fun CollectionSettingsScreen(
                                             )
                                         }.testTag("shimeji_pair_phase_$phase"),
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
-                                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SettingsCream.Ink, maxLines = 1, softWrap = false)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color.White,
+                                        modifier = Modifier.size(48.dp),
+                                    ) {
+                                        if (previewBmp != null) {
+                                            Image(
+                                                bitmap = previewBmp.asImageBitmap(),
+                                                contentDescription = "$label 预览",
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.fillMaxSize().padding(3.dp),
+                                            )
+                                        } else {
+                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                                Text("空", fontSize = 10.sp, color = SettingsCream.InkSub)
+                                            }
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SettingsCream.Ink, maxLines = 1, softWrap = false)
+                                        Text(
+                                            text = if (previewBmp != null) "点此编辑帧" else "点击上传",
+                                            fontSize = 10.sp,
+                                            color = if (previewBmp != null) SettingsCream.AccentMint else SettingsCream.InkSub,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1402,16 +1476,16 @@ fun CollectionSettingsScreen(
             }
 
             // 9. Singing Pet Part Editor Shortcut
-            if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.ASSETS) {
+            if (selectedCategory == SettingsCategory.ASSETS) {
                 AccordionPanel(
                     title = "唱歌桌宠素材管理",
-                    subtitle = "身体 · 眨眼 · AEIOU 口型 · 兽耳预览",
+                    subtitle = "256×256 部件预览 · 眨眼 · AEIOU 口型 · 兽耳层",
                     expanded = "singing_parts_shortcut" in expandedIds,
                     onToggle = { toggleAccordion("singing_parts_shortcut") },
                     testTag = "accordion_singing_parts",
                 ) {
                     Text(
-                        text = "为任意角色上传自定义立绘与口型差分，实时测试眨眼与 Q 弹幅度的效果。",
+                        text = "查看或替换各角色基础立绘、眨眼、AEIOU 口型及自定义兽耳/头饰部件，支持实时预览。",
                         fontSize = 12.sp,
                         color = SettingsCream.InkSub,
                     )
@@ -1428,8 +1502,49 @@ fun CollectionSettingsScreen(
                 }
             }
 
-            // 10. 游戏素材清单
-            if (selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.ASSETS) {
+            // 10. 一键导出角色图片压缩包 (ZIP)
+            if (selectedCategory == SettingsCategory.ASSETS) {
+                val exportRoleSpec = allCharacters.find { it.id == exportRoleId } ?: allCharacters.first()
+                AccordionPanel(
+                    title = "一键导出角色图片包",
+                    subtitle = "${exportRoleSpec.name} · 分 3 个文件夹打包 ZIP",
+                    expanded = "export_role_zip" in expandedIds,
+                    onToggle = { toggleAccordion("export_role_zip") },
+                    testTag = "accordion_export_zip",
+                ) {
+                    DropdownSelectorRow(
+                        label = "导出角色",
+                        selectedText = exportRoleSpec.name,
+                        expanded = exportRoleDropdownOpen,
+                        onToggle = { exportRoleDropdownOpen = it },
+                        items = allCharacters.map { it.id to it.name },
+                        onSelect = { id ->
+                            onPlayJellyClick()
+                            exportRoleId = id
+                            exportRoleDropdownOpen = false
+                        },
+                    )
+                    Text(
+                        text = "导出 ZIP 包含「shimeji桌宠 / 唱歌桌宠 / 其余角色相关游戏素材」三个文件夹，完整保留原文件名。",
+                        fontSize = 11.sp,
+                        color = SettingsCream.InkSub,
+                    )
+                    ActionPillButton(
+                        text = "一键导出「${exportRoleSpec.name}」ZIP 素材包",
+                        icon = Icons.Filled.FolderZip,
+                        bgColor = Color(0xFFEAFAF3),
+                        onClick = {
+                            onPlayJellyClick()
+                            val safeName = exportRoleSpec.name.replace(Regex("""[\\/:*?"<>|]"""), "_")
+                            exportZipLauncher.launch("${safeName}_素材包.zip")
+                        },
+                        testTag = "settings_export_role_zip_btn",
+                    )
+                }
+            }
+
+            // 11. 游戏素材清单
+            if (selectedCategory == SettingsCategory.ASSETS) {
                 val totalAssetPages = ((filteredAssets.size + pageSize - 1) / pageSize).coerceAtLeast(1)
                 val safeAssetsPage = assetsPage.coerceIn(0, totalAssetPages - 1)
                 val pageAssets = filteredAssets.drop(safeAssetsPage * pageSize).take(pageSize)

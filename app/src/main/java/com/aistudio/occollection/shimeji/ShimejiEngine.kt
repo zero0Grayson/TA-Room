@@ -61,6 +61,7 @@ import com.aistudio.occollection.core.juice.StyleC
 import com.aistudio.occollection.core.juice.StyleD
 import com.aistudio.occollection.core.juice.TactileLabelButton
 import com.aistudio.occollection.core.model.CustomOcRoleSpec
+import com.aistudio.occollection.core.model.CustomShimejiIdleAction
 import com.aistudio.occollection.core.model.ShimejiSettings
 import kotlin.math.PI
 import kotlin.math.hypot
@@ -152,6 +153,7 @@ data class ShimejiSimulationState(
     val pendingTargetY: Float = 0f,
     val pendingLockAfterArrival: Boolean = false,
     val pendingFloorAnimState: ShimejiAnimState? = null,
+    val pendingCustomIdleId: String? = null,
     val activeCustomIdleId: String? = null,
 )
 
@@ -355,7 +357,8 @@ class ShimejiStepper {
                                 animState = pendingFloor,
                                 pendingFloorAnimState = null,
                                 pendingAction = ShimejiPendingAction.NONE,
-                                activeCustomIdleId = null,
+                                activeCustomIdleId = updatedAnim.pendingCustomIdleId,
+                                pendingCustomIdleId = null,
                                 frameIndex = 0,
                                 cycleCount = 0,
                                 stateTimerSec = 0f,
@@ -1231,6 +1234,7 @@ class ShimejiStepper {
                 pendingTargetEdge = null,
                 pendingLockAfterArrival = false,
                 pendingFloorAnimState = null,
+                pendingCustomIdleId = null,
                 activeCustomIdleId = null,
             )
         val releaseVx =
@@ -1273,6 +1277,7 @@ class ShimejiStepper {
                         ShimejiAnchor.AIRBORNE,
                     )
                 }
+            ShimejiPoseLockModes.APPEAR,
             ShimejiPoseLockModes.SIT,
             ShimejiPoseLockModes.SIT_SWING_LEGS,
             ShimejiPoseLockModes.SLEEP,
@@ -1281,6 +1286,7 @@ class ShimejiStepper {
             -> {
                 val targetAnim =
                     when (actionMode) {
+                        ShimejiPoseLockModes.APPEAR -> ShimejiAnimState.APPEAR
                         ShimejiPoseLockModes.SIT -> ShimejiAnimState.SIT
                         ShimejiPoseLockModes.SIT_SWING_LEGS -> ShimejiAnimState.SIT_SWING_LEGS
                         ShimejiPoseLockModes.SLEEP -> ShimejiAnimState.SLEEP
@@ -1317,7 +1323,44 @@ class ShimejiStepper {
                     )
                 }
             }
-            else -> cleared
+            else -> {
+                val customId = ShimejiPoseLockModes.parseCustomId(actionMode)
+                if (customId != null) {
+                    if (cleared.anchor == ShimejiAnchor.FLOOR) {
+                        cleared.copy(
+                            xPx = cleared.xPx.coerceIn(minX, maxX),
+                            yPx = bottomSafeFloor,
+                            vx = 0f,
+                            vy = 0f,
+                            anchor = ShimejiAnchor.FLOOR,
+                            animState = ShimejiAnimState.STAND,
+                            activeCustomIdleId = customId,
+                            pendingCustomIdleId = null,
+                            frameIndex = 0,
+                            cycleCount = 0,
+                            stateTimerSec = 0f,
+                        )
+                    } else {
+                        ShimejiEdgeDebounce.onAnchorChanged(
+                            cleared.copy(
+                                animState = ShimejiAnimState.FALL,
+                                vx = releaseVx,
+                                vy = 95f,
+                                wallLatchCooldownSec = 0.85f,
+                                ceilingLatchCooldownSec = 0.75f,
+                                pendingFloorAnimState = ShimejiAnimState.STAND,
+                                pendingCustomIdleId = customId,
+                                frameIndex = 0,
+                                cycleCount = 0,
+                                stateTimerSec = 0f,
+                            ),
+                            ShimejiAnchor.AIRBORNE,
+                        )
+                    }
+                } else {
+                    cleared
+                }
+            }
         }
     }
 
@@ -1356,13 +1399,16 @@ class ShimejiStepper {
         }
 
         // If a floor pose is locked while still clinging to wall/ceiling, drop down cleanly first!
+        val customIdleId = ShimejiPoseLockModes.parseCustomId(lockMode)
         val lockedFloorTarget =
-            when (lockMode) {
-                ShimejiPoseLockModes.SIT -> ShimejiAnimState.SIT
-                ShimejiPoseLockModes.SIT_SWING_LEGS -> ShimejiAnimState.SIT_SWING_LEGS
-                ShimejiPoseLockModes.SLEEP -> ShimejiAnimState.SLEEP
-                ShimejiPoseLockModes.IDLE_SPIN -> ShimejiAnimState.IDLE_SPIN
-                ShimejiPoseLockModes.PEEK_BOTTOM -> ShimejiAnimState.PEEK_BOTTOM
+            when {
+                customIdleId != null -> ShimejiAnimState.STAND
+                lockMode == ShimejiPoseLockModes.APPEAR -> ShimejiAnimState.APPEAR
+                lockMode == ShimejiPoseLockModes.SIT -> ShimejiAnimState.SIT
+                lockMode == ShimejiPoseLockModes.SIT_SWING_LEGS -> ShimejiAnimState.SIT_SWING_LEGS
+                lockMode == ShimejiPoseLockModes.SLEEP -> ShimejiAnimState.SLEEP
+                lockMode == ShimejiPoseLockModes.IDLE_SPIN -> ShimejiAnimState.IDLE_SPIN
+                lockMode == ShimejiPoseLockModes.PEEK_BOTTOM -> ShimejiAnimState.PEEK_BOTTOM
                 else -> null
             }
         if (lockedFloorTarget != null && sim.anchor != ShimejiAnchor.FLOOR) {
@@ -1380,6 +1426,7 @@ class ShimejiStepper {
                     wallLatchCooldownSec = 0.85f,
                     ceilingLatchCooldownSec = 0.75f,
                     pendingFloorAnimState = lockedFloorTarget,
+                    pendingCustomIdleId = customIdleId,
                     activeCustomIdleId = null,
                     frameIndex = 0,
                     cycleCount = 0,
@@ -1389,9 +1436,33 @@ class ShimejiStepper {
             )
         }
 
+        if (customIdleId != null) {
+            val resetFrame =
+                if (sim.animState != ShimejiAnimState.STAND || sim.activeCustomIdleId != customIdleId) {
+                    0
+                } else {
+                    sim.frameIndex
+                }
+            return sim.copy(
+                xPx = sim.xPx.coerceIn(minX, maxX),
+                yPx = bottomSafeFloor,
+                vx = 0f,
+                vy = 0f,
+                animState = ShimejiAnimState.STAND,
+                anchor = ShimejiAnchor.FLOOR,
+                activeCustomIdleId = customIdleId,
+                pendingCustomIdleId = null,
+                frameIndex = resetFrame,
+                justAppeared = false,
+                stateTimerSec = nextTimer,
+            )
+        }
+
         val midX = (minX + maxX) * 0.5f
         val (targetAnim, targetAnchor, targetX, targetY, targetFacing) =
             when (lockMode) {
+                ShimejiPoseLockModes.APPEAR ->
+                    LockedPoseSpec(ShimejiAnimState.APPEAR, ShimejiAnchor.FLOOR, sim.xPx.coerceIn(minX, maxX), bottomSafeFloor, sim.facingRight)
                 ShimejiPoseLockModes.SIT ->
                     LockedPoseSpec(ShimejiAnimState.SIT, ShimejiAnchor.FLOOR, sim.xPx.coerceIn(minX, maxX), bottomSafeFloor, sim.facingRight)
                 ShimejiPoseLockModes.SIT_SWING_LEGS ->
@@ -1792,6 +1863,7 @@ fun ShimejiOverlay(
     roleCPresent: Boolean = false,
     roleDPresent: Boolean = false,
     customRoles: List<CustomOcRoleSpec> = emptyList(),
+    customIdleActions: List<CustomShimejiIdleAction> = emptyList(),
     primaryColor: Color = JellyPalette.BerrySoft,
     hairColor: Color = JellyPalette.BerryPink,
     accentColor: Color = JellyPalette.LemonJelly,
@@ -1907,6 +1979,19 @@ fun ShimejiOverlay(
         if (showMenu && onUpdateSettings != null) {
             val effectiveRoleId = if (menuRoleId in activeRoles) menuRoleId else activeRoles.first()
             val selectedCfg = settings.configFor(effectiveRoleId)
+            var menuOffset by remember(showMenu) { mutableStateOf(Offset.Zero) }
+            var actionPage by remember(showMenu, effectiveRoleId) { mutableIntStateOf(0) }
+            val roleCustomOptions =
+                remember(customIdleActions, effectiveRoleId) {
+                    customIdleActions
+                        .filter { it.roleId == effectiveRoleId }
+                        .map { ShimejiPoseLockModes.customMode(it.id) to it.name }
+                }
+            val allRoleActions = remember(roleCustomOptions) { ShimejiPoseLockModes.allOptions + roleCustomOptions }
+            val totalPages = ((allRoleActions.size + 8) / 9).coerceAtLeast(1)
+            val safePage = actionPage.coerceIn(0, totalPages - 1)
+            val pageActions = allRoleActions.subList(safePage * 9, minOf(allRoleActions.size, (safePage + 1) * 9))
+
             Box(
                 modifier =
                     Modifier
@@ -1923,8 +2008,15 @@ fun ShimejiOverlay(
                     onCloseClick = { showMenu = false },
                     modifier =
                         Modifier
+                            .offset { IntOffset(menuOffset.x.roundToInt(), menuOffset.y.roundToInt()) }
                             .padding(horizontal = 24.dp)
                             .widthIn(max = 330.dp)
+                            .pointerInput(Unit) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    menuOffset += dragAmount
+                                }
+                            }
                             .pointerInput(Unit) { detectTapGestures { } },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1935,6 +2027,7 @@ fun ShimejiOverlay(
                             accentColor = StyleA.HeaderLemon,
                             onSelectRole = { nextRole ->
                                 menuRoleId = nextRole
+                                actionPage = 0
                                 hugInitiator = nextRole
                                 if (hugReceiver == nextRole || hugReceiver !in activeRoles) {
                                     hugReceiver = activeRoles.firstOrNull { it != nextRole } ?: ""
@@ -1942,11 +2035,11 @@ fun ShimejiOverlay(
                             },
                         )
                         Text(
-                            text = "动作与大小设置仅对当前选中角色生效",
+                            text = "动作与大小设置仅对当前选中角色生效 · 按住可拖动菜单",
                             fontSize = 10.sp,
                             color = StyleC.Black.copy(alpha = 0.68f),
                         )
-                        val rows = ShimejiPoseLockModes.allOptions.chunked(3)
+                        val rows = pageActions.chunked(3)
                         rows.forEach { chunk ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1966,6 +2059,37 @@ fun ShimejiOverlay(
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
+                                repeat(3 - chunk.size) {
+                                    Box(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                        if (totalPages > 1) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                TactileLabelButton(
+                                    text = "上一页",
+                                    containerColor = Color(0xFFF3F4F6),
+                                    contentColor = if (safePage > 0) StyleC.Black else Color.Gray,
+                                    onClick = { if (safePage > 0) actionPage = safePage - 1 },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "${safePage + 1}/$totalPages",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StyleC.Black,
+                                )
+                                TactileLabelButton(
+                                    text = "下一页",
+                                    containerColor = Color(0xFFF3F4F6),
+                                    contentColor = if (safePage < totalPages - 1) StyleC.Black else Color.Gray,
+                                    onClick = { if (safePage < totalPages - 1) actionPage = safePage + 1 },
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
 
@@ -2348,7 +2472,10 @@ private fun ShimejiInAppActor(
                             when (st) {
                                 ShimejiAnimState.HUG -> frameRepo.getPairHugFrames(sim.partnerRoleId).size
                                 ShimejiAnimState.INTERACT_WAIT -> frameRepo.getPairPhaseFrames(sim.partnerRoleId, "wait", st).size
-                                ShimejiAnimState.APPROACH_TARGET -> frameRepo.getPairPhaseFrames(sim.partnerRoleId, "approach", st).size
+                                ShimejiAnimState.APPROACH_TARGET ->
+                                    frameRepo.getSpriteFrames(ShimejiAnimState.WALK).ifEmpty {
+                                        frameRepo.getSpriteFrames(ShimejiAnimState.APPROACH_TARGET)
+                                    }.size
                                 else -> frameRepo.getSpriteFrames(st).size
                             }
                         },
@@ -2609,7 +2736,10 @@ private fun ShimejiInAppActor(
             when {
                 sim.animState == ShimejiAnimState.HUG -> frameRepo.getPairHugFrames(sim.partnerRoleId)
                 sim.animState == ShimejiAnimState.INTERACT_WAIT -> frameRepo.getPairPhaseFrames(sim.partnerRoleId, "wait", ShimejiAnimState.INTERACT_WAIT)
-                sim.animState == ShimejiAnimState.APPROACH_TARGET -> frameRepo.getPairPhaseFrames(sim.partnerRoleId, "approach", ShimejiAnimState.APPROACH_TARGET)
+                sim.animState == ShimejiAnimState.APPROACH_TARGET ->
+                    frameRepo.getSpriteFrames(ShimejiAnimState.WALK).ifEmpty {
+                        frameRepo.getSpriteFrames(ShimejiAnimState.APPROACH_TARGET)
+                    }
                 sim.animState == ShimejiAnimState.STAND && !sim.activeCustomIdleId.isNullOrBlank() ->
                     frameRepo.getCustomIdleFrames(sim.activeCustomIdleId).ifEmpty { frameRepo.getSpriteFrames(sim.animState) }
                 else -> frameRepo.getSpriteFrames(sim.animState)

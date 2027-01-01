@@ -1141,4 +1141,106 @@ class CollectionCoreTest {
         assertTrue("Expected pet to finish smoothly in FLOOR SIT state", reachedSit)
         assertEquals(null, sim.pendingFloorAnimState)
     }
+
+    @Test
+    fun `action menu fixes spin typo, includes appear action, and drops smoothly into custom idle`() {
+        val labels = com.aistudio.occollection.shimeji.ShimejiPoseLockModes.allOptions.map { it.second }
+        assertTrue("Expected 转棍子 in action menu", "转棍子" in labels)
+        assertFalse("Typo 撞棍子 must not appear in action menu", labels.any { it.contains("撞棍子") })
+        assertTrue("Expected 出场 in action menu", "出场" in labels)
+        assertEquals("转棍子", ShimejiAnimState.IDLE_SPIN.chineseFolderKey)
+
+        val stepper = ShimejiStepper()
+        val floor = 1800f
+        val top = 0f
+        val maxX = 800f
+
+        // Triggering 出场 while on ceiling drops smoothly to FLOOR and plays APPEAR
+        var appearSim =
+            ShimejiSimulationState(
+                xPx = 400f,
+                yPx = top,
+                anchor = ShimejiAnchor.CEILING,
+                animState = ShimejiAnimState.HANG_IDLE,
+            )
+        appearSim =
+            stepper.triggerMenuAction(
+                current = appearSim,
+                actionMode = com.aistudio.occollection.shimeji.ShimejiPoseLockModes.APPEAR,
+                minX = 0f,
+                maxX = maxX,
+                topSafeMargin = top,
+                bottomSafeFloor = floor,
+            )
+        assertEquals(ShimejiAnchor.AIRBORNE, appearSim.anchor)
+        assertEquals(ShimejiAnimState.FALL, appearSim.animState)
+        assertEquals(ShimejiAnimState.APPEAR, appearSim.pendingFloorAnimState)
+
+        val appearCfg = ShimejiSettings(poseLockMode = com.aistudio.occollection.shimeji.ShimejiPoseLockModes.APPEAR)
+        repeat(240) {
+            appearSim = stepper.step(appearSim, 0.016f, appearCfg, maxX, top, floor, 0f, loadedFrameCountFor = { it.frameCount })
+        }
+        assertEquals(ShimejiAnchor.FLOOR, appearSim.anchor)
+        assertEquals(ShimejiAnimState.APPEAR, appearSim.animState)
+
+        // Triggering CUSTOM:<id> while on ceiling drops smoothly before playing custom idle
+        val customMode = com.aistudio.occollection.shimeji.ShimejiPoseLockModes.customMode("idle_yawn")
+        assertEquals("idle_yawn", com.aistudio.occollection.shimeji.ShimejiPoseLockModes.parseCustomId(customMode))
+        var customSim =
+            ShimejiSimulationState(
+                xPx = 350f,
+                yPx = top,
+                anchor = ShimejiAnchor.CEILING,
+                animState = ShimejiAnimState.HANG_IDLE,
+            )
+        customSim =
+            stepper.triggerMenuAction(
+                current = customSim,
+                actionMode = customMode,
+                minX = 0f,
+                maxX = maxX,
+                topSafeMargin = top,
+                bottomSafeFloor = floor,
+            )
+        assertEquals(ShimejiAnchor.AIRBORNE, customSim.anchor)
+        assertEquals("idle_yawn", customSim.pendingCustomIdleId)
+        val customCfg = ShimejiSettings(poseLockMode = customMode)
+        repeat(240) {
+            customSim = stepper.step(customSim, 0.016f, customCfg, maxX, top, floor, 0f, loadedFrameCountFor = { it.frameCount })
+        }
+        assertEquals(ShimejiAnchor.FLOOR, customSim.anchor)
+        assertEquals(ShimejiAnimState.STAND, customSim.animState)
+        assertEquals("idle_yawn", customSim.activeCustomIdleId)
+    }
+
+    @Test
+    fun `room mascot style persists and joystick steers living room mascot cleanly`() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val repo = com.aistudio.occollection.core.data.CollectionRepository(context)
+            repo.updateOcRoom { it.copy(roomMascotStyle = "singing") }
+            assertEquals("singing", repo.stateFlow.first().ocRoomState.roomMascotStyle)
+            repo.updateOcRoom { it.copy(roomMascotStyle = "shimeji") }
+            assertEquals("shimeji", repo.stateFlow.first().ocRoomState.roomMascotStyle)
+
+            val initial = com.aistudio.occollection.ui.ocroom.LivingRoomMascotState(xFrac = 0.5f, yFrac = 0.8f)
+            val moved = com.aistudio.occollection.ui.ocroom.LivingRoomMascotStepper.moveByJoystick(initial, 1f, -0.5f, 0.2f)
+            assertTrue("Expected joystick to move X positive", moved.xFrac > initial.xFrac)
+            assertTrue("Expected joystick to move Y negative", moved.yFrac < initial.yFrac)
+            assertTrue(moved.facingRight)
+        }
+
+    @Test
+    fun `shimeji filename auto classifier matches chinese, english, and shime numbering`() {
+        assertEquals(ShimejiAnimState.WALK, AssetPipeline.classifyShimejiFilename("走路_01.png"))
+        assertEquals(ShimejiAnimState.IDLE_SPIN, AssetPipeline.classifyShimejiFilename("role_转棍子_3.png"))
+        assertEquals(ShimejiAnimState.HANG_IDLE, AssetPipeline.classifyShimejiFilename("悬挂爬动悬停.png"))
+        assertEquals(ShimejiAnimState.SIT_SWING_LEGS, AssetPipeline.classifyShimejiFilename("sit_swing_legs_02.webp"))
+        assertEquals(ShimejiAnimState.STAND, AssetPipeline.classifyShimejiFilename("shime1.png"))
+        assertEquals(ShimejiAnimState.STRUGGLE, AssetPipeline.classifyShimejiFilename("shime7.png"))
+        assertEquals(ShimejiAnimState.WALL_CLIMB, AssetPipeline.classifyShimejiFilename("shime12.png"))
+        assertEquals(ShimejiAnimState.PEEK_SIDE, AssetPipeline.classifyShimejiFilename("shime31.png"))
+        assertEquals(ShimejiAnimState.APPEAR, AssetPipeline.classifyShimejiFilename("shime46.png"))
+        assertEquals(null, AssetPipeline.classifyShimejiFilename("random_wallpaper_bg.png"))
+    }
 }

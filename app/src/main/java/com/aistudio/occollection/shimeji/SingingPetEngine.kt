@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
@@ -933,6 +934,7 @@ fun SingingPetOverlay(
         if (showMenu && onUpdateSettings != null) {
             val selectedCfg = settings.configFor(effectiveMenuRoleId)
             val bouncePct = (selectedCfg.bounceStrength.coerceIn(0f, 1f) * 100f).roundToInt()
+            var menuOffset by remember(showMenu) { mutableStateOf(Offset.Zero) }
             Box(
                 modifier =
                     Modifier
@@ -949,8 +951,15 @@ fun SingingPetOverlay(
                     onCloseClick = { showMenu = false },
                     modifier =
                         Modifier
+                            .offset { IntOffset(menuOffset.x.roundToInt(), menuOffset.y.roundToInt()) }
                             .padding(horizontal = 24.dp)
                             .widthIn(max = 316.dp)
+                            .pointerInput(Unit) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    menuOffset += dragAmount
+                                }
+                            }
                             .pointerInput(Unit) { detectTapGestures { } },
                 ) {
                     Column(

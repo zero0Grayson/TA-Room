@@ -168,6 +168,16 @@ data class RoomCatalogItem(
     val moodBoost: Int = 8,
 )
 
+data class PetInstance(
+    val id: String,
+    val name: String,
+    val species: String, // "cat", "dog", "bird", "snake", "custom"
+    val movementType: String, // "ground", "air"
+    val xFrac: Float = 0.30f,
+    val yFrac: Float = 0.78f,
+    val isSleeping: Boolean = false,
+)
+
 data class OcRoomState(
     val activeOcId: String = "role_a",
     val ocName: String = "角色 1",
@@ -194,6 +204,17 @@ data class OcRoomState(
     val customQuotesByRole: Map<String, List<String>> = emptyMap(),
     val roomSingingEnabled: Boolean = false,
     val earStyleId: String = "ears_none",
+    val roomMascotStyle: String = "shimeji",
+    val weatherState: String = "starry", // "sunny", "rainy", "starry", "snow"
+    val beddingStyle: String = "bed_pink",
+    val fishCount: Int = 3,
+    val pets: List<PetInstance> = listOf(
+        PetInstance("pet_cat_1", "果冻布丁猫", "cat", "ground", 0.28f, 0.76f),
+        PetInstance("pet_dog_1", "星糖小柴", "dog", "ground", 0.62f, 0.80f),
+        PetInstance("pet_bird_1", "云朵小鸟", "bird", "air", 0.45f, 0.32f),
+    ),
+    val trophies: List<String> = listOf("初级收藏家奖杯", "2048达人奖杯", "合成大西瓜奖杯"),
+    val unlockedPets: Set<String> = setOf("pet_cat_1", "pet_dog_1", "pet_bird_1"),
 )
 
 fun defaultUnlockedOutfits(): Set<String> =
@@ -212,10 +233,17 @@ fun defaultUnlockedOutfits(): Set<String> =
 
 fun defaultRoomFurniture(): List<RoomFurniturePlacement> =
     listOf(
-        RoomFurniturePlacement("furn_1", "sofa", "果冻布丁沙发", 0.24f, 0.72f, 0xFFFFB5C5),
-        RoomFurniturePlacement("furn_2", "plant", "Q弹多肉盆栽", 0.80f, 0.68f, 0xFF9DE8C7),
-        RoomFurniturePlacement("furn_3", "lamp", "星糖小夜灯", 0.16f, 0.42f, 0xFFFFE082),
-        RoomFurniturePlacement("furn_4", "cushion", "云朵抱枕", 0.72f, 0.82f, 0xFFB5D8FF),
+        RoomFurniturePlacement("furn_bed", "bed", "温馨双人床", 0.15f, 0.48f, 0xFFFFB5C5),
+        RoomFurniturePlacement("furn_sofa", "sofa", "果冻布丁沙发", 0.38f, 0.74f, 0xFFFFB5C5),
+        RoomFurniturePlacement("furn_window", "window", "星空观景窗", 0.28f, 0.32f, 0xFF7DD3FC),
+        RoomFurniturePlacement("furn_computer", "computer", "电脑游戏桌", 0.75f, 0.46f, 0xFFFFDC66),
+        RoomFurniturePlacement("furn_wardrobe", "wardrobe", "换装衣柜", 0.08f, 0.52f, 0xFF93C5FD),
+        RoomFurniturePlacement("furn_snacks", "snacks", "零食盘", 0.88f, 0.70f, 0xFFF4A261),
+        RoomFurniturePlacement("furn_display", "display", "荣誉展示柜", 0.58f, 0.35f, 0xFFF5B841),
+        RoomFurniturePlacement("furn_fish", "fish_tank", "梦幻鱼缸", 0.82f, 0.42f, 0xFF60A5FA),
+        RoomFurniturePlacement("furn_pet_bed", "pet_bed", "宠物休息窝", 0.22f, 0.84f, 0xFFD9A97E),
+        RoomFurniturePlacement("furn_pet_bowl", "pet_bowl", "宠物食盆", 0.31f, 0.84f, 0xFF86EFAC),
+        RoomFurniturePlacement("furn_storage", "storage_box", "收纳整理箱", 0.90f, 0.55f, 0xFFC59369),
     )
 
 enum class AudioSlotKind(

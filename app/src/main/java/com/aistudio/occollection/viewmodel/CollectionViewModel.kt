@@ -339,9 +339,43 @@ class CollectionViewModel(
     ) {
         viewModelScope.launch {
             assetPipeline.clearShimejiFrames(folderKey, roleId)
+            com.aistudio.occollection.shimeji.ShimejiFrameRepositoryCache.reloadRole(roleId)
             _assetRefreshTick.value++
             refreshRolePresenceFlags()
             _statusBanner.value = "已清空「$displayLabel」自定义帧"
+        }
+    }
+
+    fun autoImportShimejiFramesByFilename(
+        roleId: String,
+        uris: List<Uri>,
+    ) {
+        viewModelScope.launch {
+            when (val outcome = assetPipeline.autoImportShimejiFramesByFilename(roleId, uris)) {
+                is AssetImportOutcome.Success -> {
+                    com.aistudio.occollection.shimeji.ShimejiFrameRepositoryCache.reloadRole(roleId)
+                    _assetRefreshTick.value++
+                    refreshRolePresenceFlags()
+                    _statusBanner.value = outcome.displayName
+                }
+                is AssetImportOutcome.Failure -> {
+                    _statusBanner.value = outcome.message
+                }
+            }
+        }
+    }
+
+    fun exportRoleAssetsZip(
+        roleId: String,
+        roleName: String,
+        outputUri: Uri,
+    ) {
+        viewModelScope.launch {
+            _statusBanner.value = "正在打包「$roleName」素材压缩包…"
+            when (val outcome = assetPipeline.exportRoleAssetsZip(roleId, roleName, outputUri)) {
+                is AssetImportOutcome.Success -> _statusBanner.value = outcome.displayName
+                is AssetImportOutcome.Failure -> _statusBanner.value = outcome.message
+            }
         }
     }
 

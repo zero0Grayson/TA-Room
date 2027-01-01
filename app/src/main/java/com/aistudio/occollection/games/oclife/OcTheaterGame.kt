@@ -42,6 +42,7 @@ import com.aistudio.occollection.core.jelly.JellyPalette
 import com.aistudio.occollection.core.model.OcOutfitConfig
 import com.aistudio.occollection.shimeji.CozySittingOcRenderer
 import com.aistudio.occollection.shimeji.OcAppearanceSpec
+import com.aistudio.occollection.shimeji.ShimejiAnimState
 import com.aistudio.occollection.shimeji.VowelShape
 
 private data class TheaterNode(
@@ -62,6 +63,8 @@ fun OcTheaterGameScreen(
     ocName: String,
     activeOcId: String,
     outfit: OcOutfitConfig,
+    roomMascotStyle: String = "shimeji",
+    earStyleId: String = "ears_none",
     highScore: Int,
     onPlayChoiceSfx: () -> Unit,
     onPlayEndingSfx: () -> Unit,
@@ -228,23 +231,21 @@ fun OcTheaterGameScreen(
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Canvas(modifier = Modifier.size(210.dp)) {
-                drawIntoCanvas { canvas ->
-                    CozySittingOcRenderer.draw(
-                        canvas = canvas.nativeCanvas,
-                        width = size.width,
-                        height = size.height,
-                        appearance = appearance,
-                        vowel = cur.vowel,
-                        isBlinking = blink,
-                        swayPhase = swayPhase,
-                        singIntensity = if (cur.isEnding) 0.7f else 0.35f,
-                        facingRight = true,
-                        holdingConsole = nodeIdx == 0,
-                        showMusicNotes = cur.isEnding,
-                    )
-                }
-            }
+            ActiveOcCharacterCanvas(
+                activeOcId = activeOcId,
+                appearance = appearance,
+                roomMascotStyle = roomMascotStyle,
+                shimejiAnimState = if (cur.isEnding) ShimejiAnimState.IDLE_SPIN else ShimejiAnimState.SIT,
+                vowel = cur.vowel,
+                isBlinking = blink,
+                swayPhase = swayPhase,
+                singIntensity = if (cur.isEnding) 0.7f else 0.35f,
+                facingRight = true,
+                holdingConsole = nodeIdx == 0,
+                showMusicNotes = cur.isEnding,
+                earStyleId = earStyleId,
+                modifier = Modifier.size(210.dp),
+            )
         }
 
         JellyCard(

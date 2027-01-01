@@ -3,10 +3,12 @@ package com.aistudio.occollection.ui.ocroom
 import androidx.compose.ui.geometry.Offset
 import com.aistudio.occollection.shimeji.ShimejiAnimState
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.random.Random
 
 /**
- * Autonomous behavior states for the transparent OC character living inside the interactive room stage.
+ * Autonomous & user-steered behavior states for the transparent OC character
+ * living inside the interactive Stardew-style room world.
  */
 enum class LivingRoomBehavior {
     IDLE_BREATHE,
@@ -18,10 +20,10 @@ enum class LivingRoomBehavior {
 }
 
 data class LivingRoomMascotState(
-    val xFrac: Float = 0.50f,
-    val yFrac: Float = 0.78f,
-    val targetXFrac: Float = 0.50f,
-    val targetYFrac: Float = 0.78f,
+    val xFrac: Float = 0.48f,
+    val yFrac: Float = 0.72f,
+    val targetXFrac: Float = 0.48f,
+    val targetYFrac: Float = 0.72f,
     val facingRight: Boolean = true,
     val behavior: LivingRoomBehavior = LivingRoomBehavior.IDLE_BREATHE,
     val animTimerSec: Float = 0f,
@@ -34,8 +36,10 @@ data class LivingRoomMascotState(
     val floorRipplePos: Offset? = null,
     val floorRippleAgeSec: Float = 1f,
     val pendingSnackId: String? = null,
+    val pendingFurnitureId: String? = null,
     val activeCustomIdleId: String? = null,
     val arrivedSnackId: String? = null,
+    val arrivedFurnitureId: String? = null,
 ) {
     val mappedShimejiState: ShimejiAnimState
         get() =
@@ -52,15 +56,17 @@ data class LivingRoomMascotState(
 }
 
 /**
- * Pure simulation stepper for the living-room OC mascot.
- * Keeps floor bounds cleanly inside the room floor/rug zone and handles walking over to table snacks.
+ * Pure simulation stepper for the living-room OC mascot inside the larger virtual room world.
+ * Keeps floor bounds inside the walkable cottage floor zone and supports 360-degree joystick steering
+ * as well as walking to floor spots, table snacks, and room furniture.
  */
 object LivingRoomMascotStepper {
-    const val MIN_X_FRAC = 0.14f
-    const val MAX_X_FRAC = 0.86f
-    const val MIN_Y_FRAC = 0.58f
-    const val MAX_Y_FRAC = 0.88f
+    const val MIN_X_FRAC = 0.08f
+    const val MAX_X_FRAC = 0.92f
+    const val MIN_Y_FRAC = 0.50f
+    const val MAX_Y_FRAC = 0.92f
     private const val WALK_SPEED_FRAC = 0.22f
+    private const val JOYSTICK_SPEED_FRAC = 0.28f
     private const val HOP_GRAVITY = 2.65f
     private const val HOP_IMPULSE = 0.74f
 
@@ -68,6 +74,7 @@ object LivingRoomMascotStepper {
         state: LivingRoomMascotState,
         dt: Float,
         customIdleIds: List<String> = emptyList(),
+        joystickDir: Offset = Offset.Zero,
         random: Random = Random.Default,
     ): LivingRoomMascotState {
         var s =
@@ -78,6 +85,7 @@ object LivingRoomMascotStepper {
                 floorRippleAgeSec = state.floorRippleAgeSec + dt,
                 landSquash = (state.landSquash - dt * 3.8f).coerceAtLeast(0f),
                 arrivedSnackId = null,
+                arrivedFurnitureId = null,
             )
 
         if (s.bubbleTimerSec <= 0f && s.bubbleSymbol != null) {
@@ -87,14 +95,26 @@ object LivingRoomMascotStepper {
             s = s.copy(floorRipplePos = null)
         }
 
+        val joyMag = hypot(joystickDir.x.toDouble(), joystickDir.y.toDouble()).toFloat()
+        if (joyMag > 0.08f) {
+            return moveByJoystick(s, joystickDir.x, joystickDir.y, dt)
+        }
+
         when (s.behavior) {
             LivingRoomBehavior.STROLL -> {
                 val dx = s.targetXFrac - s.xFrac
                 val dy = s.targetYFrac - s.yFrac
-                val dist = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
                 if (dist <= 0.02f) {
                     val arrivedSnack = s.pendingSnackId
-                    val arriveBubble = if (arrivedSnack != null) "❤" else if (random.nextFloat() < 0.35f) "♪" else null
+                    val arrivedFurn = s.pendingFurnitureId
+                    val arriveBubble =
+                        when {
+                            arrivedSnack != null -> "❤"
+                            arrivedFurn != null -> "✨"
+                            random.nextFloat() < 0.35f -> "♪"
+                            else -> null
+                        }
                     s =
                         s.copy(
                             xFrac = s.targetXFrac.coerceIn(MIN_X_FRAC, MAX_X_FRAC),
@@ -104,7 +124,9 @@ object LivingRoomMascotStepper {
                             bubbleSymbol = arriveBubble ?: s.bubbleSymbol,
                             bubbleTimerSec = if (arriveBubble != null) 2.2f else s.bubbleTimerSec,
                             pendingSnackId = null,
+                            pendingFurnitureId = null,
                             arrivedSnackId = arrivedSnack,
+                            arrivedFurnitureId = arrivedFurn,
                             activeCustomIdleId = null,
                         )
                 } else {
@@ -147,11 +169,39 @@ object LivingRoomMascotStepper {
         return s
     }
 
+    fun moveByJoystick(
+        state: LivingRoomMascotState,
+        dirX: Float,
+        dirY: Float,
+        dt: Float,
+    ): LivingRoomMascotState {
+        val mag = hypot(dirX.toDouble(), dirY.toDouble()).toFloat().coerceAtLeast(1e-4f)
+        val clampedMag = mag.coerceAtMost(1f)
+        val nx = (state.xFrac + (dirX / mag) * clampedMag * JOYSTICK_SPEED_FRAC * dt).coerceIn(MIN_X_FRAC, MAX_X_FRAC)
+        val ny = (state.yFrac + (dirY / mag) * clampedMag * JOYSTICK_SPEED_FRAC * dt).coerceIn(MIN_Y_FRAC, MAX_Y_FRAC)
+        val nextFacing = if (abs(dirX) > 0.06f) dirX > 0f else state.facingRight
+        return state.copy(
+            xFrac = nx,
+            yFrac = ny,
+            targetXFrac = nx,
+            targetYFrac = ny,
+            facingRight = nextFacing,
+            behavior = LivingRoomBehavior.STROLL,
+            behaviorTimerSec = 2.6f,
+            hopOffsetNorm = 0f,
+            hopVelNorm = 0f,
+            pendingSnackId = null,
+            pendingFurnitureId = null,
+            activeCustomIdleId = null,
+        )
+    }
+
     fun walkToFloorPoint(
         state: LivingRoomMascotState,
         xFrac: Float,
         yFrac: Float,
         snackId: String? = null,
+        furnitureId: String? = null,
     ): LivingRoomMascotState {
         val tx = xFrac.coerceIn(MIN_X_FRAC, MAX_X_FRAC)
         val ty = yFrac.coerceIn(MIN_Y_FRAC, MAX_Y_FRAC)
@@ -162,9 +212,10 @@ object LivingRoomMascotStepper {
             behavior = LivingRoomBehavior.STROLL,
             hopOffsetNorm = 0f,
             hopVelNorm = 0f,
-            floorRipplePos = Offset(tx, ty),
+            floorRipplePos = if (furnitureId == null) Offset(tx, ty) else null,
             floorRippleAgeSec = 0f,
             pendingSnackId = snackId,
+            pendingFurnitureId = furnitureId,
             activeCustomIdleId = null,
         )
     }
@@ -180,6 +231,7 @@ object LivingRoomMascotStepper {
             bubbleSymbol = symbol,
             bubbleTimerSec = 2.0f,
             pendingSnackId = null,
+            pendingFurnitureId = null,
             activeCustomIdleId = null,
         )
 
@@ -201,7 +253,7 @@ object LivingRoomMascotStepper {
         }
         return when {
             roll < 0.45f -> {
-                val spots = listOf(0.22f, 0.42f, 0.56f, 0.78f)
+                val spots = listOf(0.18f, 0.36f, 0.54f, 0.72f, 0.85f)
                 val pickedX = spots.filter { abs(it - s.xFrac) > 0.14f }.randomOrNull(random) ?: 0.50f
                 val pickedY = MIN_Y_FRAC + random.nextFloat() * (MAX_Y_FRAC - MIN_Y_FRAC)
                 s.copy(

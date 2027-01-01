@@ -648,6 +648,7 @@ class CollectionRepository(
                         customQuotesByRole = quotesMap,
                         roomSingingEnabled = roomObj.optBoolean("roomSingingEnabled", false),
                         earStyleId = roomObj.optString("earStyleId", "ears_none"),
+                        roomMascotStyle = roomObj.optString("roomMascotStyle", "shimeji").ifBlank { "shimeji" },
                     )
                 } else {
                     OcRoomState()
@@ -945,6 +946,7 @@ class CollectionRepository(
                 put("activeTableSnackIds", JSONArray(room.activeTableSnackIds))
                 put("roomSingingEnabled", room.roomSingingEnabled)
                 put("earStyleId", room.earStyleId)
+                put("roomMascotStyle", room.roomMascotStyle)
                 put(
                     "customQuotesByRole",
                     JSONObject().apply {

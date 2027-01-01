@@ -129,6 +129,7 @@ fun CollectionNavHost(
             singingSettings = state.singingPetSettings,
             activeOcId = state.ocRoomState.activeOcId,
             outfit = state.ocRoomState.outfit,
+            customIdleActions = state.customShimejiIdleActions,
             onPermissionResultMessage = viewModel::postBanner,
         )
 
@@ -138,6 +139,7 @@ fun CollectionNavHost(
         state.shimejiSettings,
         state.roleCustomNames,
         state.customOcRoles,
+        state.customShimejiIdleActions,
         overlayController.hasOverlayPermission,
         assetRefreshTick,
     ) {
@@ -262,6 +264,7 @@ fun CollectionNavHost(
                         hasAudioSpectrumPermission = overlayController.hasAudioSpectrumPermission,
                         assetRefreshTick = assetRefreshTick,
                         resolveAssets = viewModel::getResolvedAssets,
+                        resolvePairPhasePreview = viewModel.assetPipeline::resolvePairPhasePreviewBitmap,
                         onSetMasterVolume = viewModel::setMasterVolume,
                         onSetJellyEnabled = viewModel::setJellyAnimationsEnabled,
                         onSetDefaultElasticity = viewModel::setDefaultElasticity,
@@ -294,6 +297,8 @@ fun CollectionNavHost(
                         onUpsertCustomIdleAction = viewModel::upsertCustomIdleAction,
                         onDeleteCustomIdleAction = viewModel::deleteCustomIdleAction,
                         onRenameCustomIdleAction = viewModel::renameCustomIdleAction,
+                        onAutoImportShimejiByFilename = viewModel::autoImportShimejiFramesByFilename,
+                        onExportRoleAssetsZip = viewModel::exportRoleAssetsZip,
                         onRenameRole = viewModel::renameRole,
                         onCreateCustomRole = { name, shimeji, singing, primary, accent, hair ->
                             viewModel.createCustomRole(name, shimeji, singing, primary, accent, hair)
@@ -730,6 +735,8 @@ fun CollectionNavHost(
                                     ocName = state.ocRoomState.ocName,
                                     activeOcId = state.ocRoomState.activeOcId,
                                     outfit = state.ocRoomState.outfit,
+                                    roomMascotStyle = state.ocRoomState.roomMascotStyle,
+                                    earStyleId = state.ocRoomState.earStyleId,
                                     highScore = high,
                                     onPlayCareSfx = { viewModel.playJellyClick(GameRegistry.GAME_OC_PET) },
                                     onPlayHappySfx = { viewModel.playJellySuccess(GameRegistry.GAME_OC_PET) },
@@ -747,6 +754,8 @@ fun CollectionNavHost(
                                     ocName = state.ocRoomState.ocName,
                                     activeOcId = state.ocRoomState.activeOcId,
                                     outfit = state.ocRoomState.outfit,
+                                    roomMascotStyle = state.ocRoomState.roomMascotStyle,
+                                    earStyleId = state.ocRoomState.earStyleId,
                                     highScore = high,
                                     onPlayMoveSfx = { viewModel.playJellyClick(GameRegistry.GAME_OC_DANCE) },
                                     onPlayBeatSfx = { viewModel.playJellySuccess(GameRegistry.GAME_OC_DANCE) },
@@ -764,6 +773,8 @@ fun CollectionNavHost(
                                     ocName = state.ocRoomState.ocName,
                                     activeOcId = state.ocRoomState.activeOcId,
                                     outfit = state.ocRoomState.outfit,
+                                    roomMascotStyle = state.ocRoomState.roomMascotStyle,
+                                    earStyleId = state.ocRoomState.earStyleId,
                                     highScore = high,
                                     onPlayChoiceSfx = { viewModel.playJellyClick(GameRegistry.GAME_OC_THEATER) },
                                     onPlayEndingSfx = { viewModel.playJellySuccess(GameRegistry.GAME_OC_THEATER) },
@@ -832,6 +843,7 @@ fun CollectionNavHost(
                 roleCPresent = roleCPresent,
                 roleDPresent = roleDPresent,
                 customRoles = state.customOcRoles,
+                customIdleActions = state.customShimejiIdleActions,
                 primaryColor = Color(activeOc.primaryColorHex),
                 hairColor = Color(activeOc.hairColorHex),
                 accentColor = Color(activeOc.accentColorHex),

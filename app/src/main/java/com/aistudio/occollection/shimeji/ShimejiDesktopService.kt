@@ -29,6 +29,7 @@ import androidx.core.app.NotificationCompat
 import com.aistudio.nightpatrol.MainActivity
 import com.aistudio.occollection.core.assets.AssetPipeline
 import com.aistudio.occollection.core.data.CollectionRepository
+import com.aistudio.occollection.core.model.CustomShimejiIdleAction
 import com.aistudio.occollection.core.model.ShimejiRoleConfig
 import com.aistudio.occollection.core.model.ShimejiSettings
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.PI
 import kotlin.math.cos
@@ -150,6 +152,7 @@ class ShimejiDesktopService : Service() {
     private val roleViews = LinkedHashMap<String, ShimejiFloatingView>()
     private val roleLps = LinkedHashMap<String, WindowManager.LayoutParams>()
     private var activeRoles: List<String> = listOf(ShimejiRoleIds.ROLE_A)
+    private var customIdleActions: List<CustomShimejiIdleAction> = emptyList()
     private var menuView: View? = null
     private var menuLp: WindowManager.LayoutParams? = null
 
@@ -222,6 +225,9 @@ class ShimejiDesktopService : Service() {
                 extraEnabledRoles = extraRolesSet,
             )
         currentSettings = settings
+        intent?.getStringExtra(EXTRA_CUSTOM_IDLE_JSON)?.let { raw ->
+            customIdleActions = decodeCustomIdleJson(raw)
+        }
         val forceReloadAssets = intent?.getBooleanExtra(EXTRA_RELOAD_ASSETS, false) ?: false
         if (computeDesiredRoles(settings).isEmpty()) {
             stopSelf()
@@ -288,12 +294,24 @@ class ShimejiDesktopService : Service() {
         dismissMiniMenu()
         val bounds = resolveScreenBounds(this)
         val menuW = (bounds.density * 276f).roundToInt().coerceAtMost((bounds.widthPx - 20f * bounds.density).roundToInt())
+        val maxMenuX = (bounds.widthPx - menuW).roundToInt().coerceAtLeast(0)
+        val maxMenuY = (bounds.heightPx - bounds.density * 240f).roundToInt().coerceAtLeast(0)
+        lateinit var menuLpRef: WindowManager.LayoutParams
         val view =
             buildShimejiMiniMenuView(
                 context = this,
                 activeRoles = activeRoles,
                 initialSelectedRoleId = sourceRoleId,
                 initialSettings = currentSettings,
+                customIdleActions = customIdleActions,
+                onDragMenu = { dx, dy ->
+                    val v = menuView ?: return@buildShimejiMiniMenuView
+                    if (v.isAttachedToWindow) {
+                        menuLpRef.x = (menuLpRef.x + dx).coerceIn(0, maxMenuX)
+                        menuLpRef.y = (menuLpRef.y + dy).coerceIn(0, maxMenuY)
+                        runCatching { wm.updateViewLayout(v, menuLpRef) }
+                    }
+                },
                 onSettingsChanged = { updated -> applyMenuSettings(updated) },
                 onRoleActionTriggered = { targetRoleId, actionMode ->
                     roleViews[targetRoleId]?.triggerAction(actionMode)
@@ -341,6 +359,7 @@ class ShimejiDesktopService : Service() {
                 x = mx
                 y = my
             }
+        menuLpRef = lp
         menuView = view
         menuLp = lp
         runCatching { wm.addView(view, lp) }
@@ -595,7 +614,42 @@ class ShimejiDesktopService : Service() {
         const val EXTRA_PER_ROLE_JSON = "per_role_json"
         const val EXTRA_EXTRA_ENABLED_ROLES = "extra_enabled_roles"
         const val EXTRA_ROLE_NAMES_JSON = "role_names_json"
+        const val EXTRA_CUSTOM_IDLE_JSON = "custom_idle_json"
         const val EXTRA_RELOAD_ASSETS = "reload_assets"
+
+        private fun encodeCustomIdleJson(list: List<CustomShimejiIdleAction>): String {
+            if (list.isEmpty()) return "[]"
+            val arr = JSONArray()
+            list.forEach { a ->
+                arr.put(
+                    JSONObject().apply {
+                        put("id", a.id)
+                        put("name", a.name)
+                        put("roleId", a.roleId)
+                        put("frameCount", a.frameCount)
+                    },
+                )
+            }
+            return arr.toString()
+        }
+
+        private fun decodeCustomIdleJson(raw: String?): List<CustomShimejiIdleAction> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return runCatching {
+                val arr = JSONArray(raw)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        val id = obj.optString("id")
+                        val name = obj.optString("name")
+                        val roleId = obj.optString("roleId")
+                        if (id.isNotBlank() && name.isNotBlank() && roleId.isNotBlank()) {
+                            add(CustomShimejiIdleAction(id, name, roleId, obj.optInt("frameCount", 0)))
+                        }
+                    }
+                }
+            }.getOrDefault(emptyList())
+        }
 
         private fun encodePerRoleJson(map: Map<String, ShimejiRoleConfig>): String {
             if (map.isEmpty()) return ""
@@ -641,6 +695,7 @@ class ShimejiDesktopService : Service() {
             settings: ShimejiSettings,
             reloadAssets: Boolean = false,
             roleCustomNames: Map<String, String> = ShimejiRoleIds.currentCustomNames(),
+            customIdleActions: List<CustomShimejiIdleAction> = emptyList(),
         ) {
             if (!Settings.canDrawOverlays(context)) return
             val namesJson =
@@ -665,6 +720,7 @@ class ShimejiDesktopService : Service() {
                     putExtra(EXTRA_PER_ROLE_JSON, encodePerRoleJson(settings.perRoleConfigs))
                     putStringArrayListExtra(EXTRA_EXTRA_ENABLED_ROLES, ArrayList(settings.extraEnabledRoles))
                     putExtra(EXTRA_ROLE_NAMES_JSON, namesJson)
+                    putExtra(EXTRA_CUSTOM_IDLE_JSON, encodeCustomIdleJson(customIdleActions))
                     putExtra(EXTRA_RELOAD_ASSETS, reloadAssets)
                 }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -872,7 +928,10 @@ private class ShimejiFloatingView(
                             when (st) {
                                 ShimejiAnimState.HUG -> frameRepo.getPairHugFrames(sim.partnerRoleId).size
                                 ShimejiAnimState.INTERACT_WAIT -> frameRepo.getPairPhaseFrames(sim.partnerRoleId, "wait", st).size
-                                ShimejiAnimState.APPROACH_TARGET -> frameRepo.getPairPhaseFrames(sim.partnerRoleId, "approach", st).size
+                                ShimejiAnimState.APPROACH_TARGET ->
+                                    frameRepo.getSpriteFrames(ShimejiAnimState.WALK).ifEmpty {
+                                        frameRepo.getSpriteFrames(ShimejiAnimState.APPROACH_TARGET)
+                                    }.size
                                 else -> frameRepo.getSpriteFrames(st).size
                             }
                         },
@@ -1304,7 +1363,10 @@ private class ShimejiFloatingView(
             when {
                 sim.animState == ShimejiAnimState.HUG -> frameRepo.getPairHugFrames(sim.partnerRoleId)
                 sim.animState == ShimejiAnimState.INTERACT_WAIT -> frameRepo.getPairPhaseFrames(sim.partnerRoleId, "wait", ShimejiAnimState.INTERACT_WAIT)
-                sim.animState == ShimejiAnimState.APPROACH_TARGET -> frameRepo.getPairPhaseFrames(sim.partnerRoleId, "approach", ShimejiAnimState.APPROACH_TARGET)
+                sim.animState == ShimejiAnimState.APPROACH_TARGET ->
+                    frameRepo.getSpriteFrames(ShimejiAnimState.WALK).ifEmpty {
+                        frameRepo.getSpriteFrames(ShimejiAnimState.APPROACH_TARGET)
+                    }
                 sim.animState == ShimejiAnimState.STAND && !sim.activeCustomIdleId.isNullOrBlank() ->
                     frameRepo.getCustomIdleFrames(sim.activeCustomIdleId).ifEmpty { frameRepo.getSpriteFrames(sim.animState) }
                 else -> frameRepo.getSpriteFrames(sim.animState)

@@ -45,6 +45,7 @@ import com.aistudio.occollection.core.jelly.JellyPalette
 import com.aistudio.occollection.core.model.OcOutfitConfig
 import com.aistudio.occollection.shimeji.CozySittingOcRenderer
 import com.aistudio.occollection.shimeji.OcAppearanceSpec
+import com.aistudio.occollection.shimeji.ShimejiAnimState
 import com.aistudio.occollection.shimeji.VowelShape
 import kotlin.math.abs
 import kotlin.math.sin
@@ -61,6 +62,8 @@ fun OcDanceGameScreen(
     ocName: String,
     activeOcId: String,
     outfit: OcOutfitConfig,
+    roomMascotStyle: String = "shimeji",
+    earStyleId: String = "ears_none",
     highScore: Int,
     onPlayMoveSfx: () -> Unit,
     onPlayBeatSfx: () -> Unit,
@@ -201,7 +204,14 @@ fun OcDanceGameScreen(
                 }
             val jumpY = if (activePose.id == "hop") -abs(sin(swayPhase.toDouble()).toFloat()) * 28f else 0f
 
-            Canvas(
+            val shimejiPose =
+                when (activePose.id) {
+                    "wave" -> ShimejiAnimState.WALK
+                    "spin" -> ShimejiAnimState.IDLE_SPIN
+                    "hop" -> ShimejiAnimState.JUMP
+                    else -> ShimejiAnimState.SIT_SWING_LEGS
+                }
+            Box(
                 modifier =
                     Modifier
                         .size(230.dp)
@@ -211,26 +221,29 @@ fun OcDanceGameScreen(
                             rotationZ = if (activePose.id == "spin") tilt else tilt * 0.4f
                             translationY = jumpY
                         },
+                contentAlignment = Alignment.Center,
             ) {
-                drawCircle(
-                    color = steps[targetIdx].color.copy(alpha = 0.25f),
-                    radius = size.minDimension * 0.44f,
-                )
-                drawIntoCanvas { canvas ->
-                    CozySittingOcRenderer.draw(
-                        canvas = canvas.nativeCanvas,
-                        width = size.width,
-                        height = size.height,
-                        appearance = appearance,
-                        vowel = activePose.vowel,
-                        isBlinking = false,
-                        swayPhase = swayPhase,
-                        singIntensity = 0.85f,
-                        facingRight = activePose.id != "wave" || sin(swayPhase.toDouble()) > 0,
-                        holdingConsole = false,
-                        showMusicNotes = true,
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = steps[targetIdx].color.copy(alpha = 0.25f),
+                        radius = size.minDimension * 0.44f,
                     )
                 }
+                ActiveOcCharacterCanvas(
+                    activeOcId = activeOcId,
+                    appearance = appearance,
+                    roomMascotStyle = roomMascotStyle,
+                    shimejiAnimState = shimejiPose,
+                    vowel = activePose.vowel,
+                    isBlinking = false,
+                    swayPhase = swayPhase,
+                    singIntensity = 0.85f,
+                    facingRight = activePose.id != "wave" || sin(swayPhase.toDouble()) > 0,
+                    holdingConsole = false,
+                    showMusicNotes = true,
+                    earStyleId = earStyleId,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
 
