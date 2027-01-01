@@ -1,0 +1,8 @@
+{
+  "name": "TA的小屋",
+  "description": "包含夜巡模拟器在内的一个oc装扮加桌宠加小游戏软件",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

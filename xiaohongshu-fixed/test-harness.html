@@ -1,0 +1,95 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>夜巡模拟器 · 容器模拟测试台</title>
+  <link rel="stylesheet" href="./src/css/style.css">
+  <script>
+    /* 仅用于本地测试，不属于最终 zip */
+    (function () {
+      var STORE_KEY = "__mock_xhs_storage";
+      var FS_KEY = "__mock_xhs_fs";
+      var LB_KEY = "__mock_xhs_leaderboard";
+      function readJson(key, fallback) {
+        try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+      }
+      function writeJson(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+      }
+      var store = readJson(STORE_KEY, {});
+      var fs = readJson(FS_KEY, {});
+      var lb = readJson(LB_KEY, {});
+      var miniTool = {
+        getLaunchOptions: function () {
+          return Promise.resolve({ miniToolEnv: { buildVersion: 9600, userDataPath: "/usr/mock" } });
+        },
+        getStorage: function (args) {
+          return Promise.resolve({ data: store[args.key] === undefined ? "" : store[args.key], errMsg: "getStorage:ok" });
+        },
+        setStorage: function (args) {
+          store[args.key] = args.data; writeJson(STORE_KEY, store);
+          return Promise.resolve({ errMsg: "setStorage:ok" });
+        },
+        mkdir: function () { return Promise.resolve({}); },
+        getFileStorageInfo: function () { return Promise.resolve({ writeChunkMaxBytes: 65536, readChunkMaxBytes: 65536, limitBytes: 104857600 }); },
+        writeFile: function (args) { fs[args.filePath] = args.data; writeJson(FS_KEY, fs); return Promise.resolve({ writtenBytes: args.data.length }); },
+        appendFile: function (args) { fs[args.filePath] = (fs[args.filePath] || "") + args.data; writeJson(FS_KEY, fs); return Promise.resolve({ writtenBytes: args.data.length }); },
+        readFile: function (args) {
+          var all = fs[args.filePath] || "";
+          var start = args.position || 0;
+          var len = args.length || all.length;
+          var chunk = all.slice(start, start + len);
+          return Promise.resolve({ data: chunk, bytesRead: chunk.length, eof: start + chunk.length >= all.length });
+        },
+        unlink: function (args) { delete fs[args.filePath]; writeJson(FS_KEY, fs); return Promise.resolve({}); },
+        vibrateShort: function () { return Promise.resolve({}); },
+        submitScore: function (args) {
+          var key = "b" + (args.board || 1);
+          var mine = lb[key] || { score: 0, nickname: "测试中玩家" };
+          if (args.score > mine.score) mine.score = args.score;
+          lb[key] = mine;
+          writeJson(LB_KEY, lb);
+          return Promise.resolve({ score: mine.score });
+        },
+        getRankList: function (args) {
+          var key = "b" + (args.board || 1);
+          var mine = lb[key];
+          var list = [
+            { rank: 1, score: 128, nickname: "哥谭夜行者" },
+            { rank: 2, score: 96, nickname: "蝙蝠迷" },
+            { rank: 3, score: 75, nickname: "夜翼粉" }
+          ];
+          if (mine) list.push({ rank: 4, score: mine.score, nickname: mine.nickname });
+          return Promise.resolve({ data: list });
+        },
+        getMyRank: function (args) {
+          var key = "b" + (args.board || 1);
+          var mine = lb[key];
+          if (!mine) return Promise.resolve({ status: "NOT_PARTICIPATING", rank: null, score: null });
+          return Promise.resolve({ status: "EXACT", rank: 4, score: mine.score });
+        }
+      };
+      window.xhs = { miniTool: miniTool };
+      window.__mockReset = function () {
+        store = {}; fs = {}; lb = {};
+        try { localStorage.removeItem(STORE_KEY); localStorage.removeItem(FS_KEY); localStorage.removeItem(LB_KEY); } catch (e) {}
+      };
+    }());
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <script defer src="./src/js/creator-unlock.config.js"></script>
+  <script defer src="./src/js/storage.js"></script>
+  <script defer src="./src/js/creator-unlock.js"></script>
+  <script defer src="./src/js/models.js"></script>
+  <script defer src="./src/js/assets.js"></script>
+  <script defer src="./src/js/audio.js"></script>
+  <script defer src="./src/js/simulation.js"></script>
+  <script defer src="./src/js/game.js"></script>
+  <script defer src="./src/js/leaderboard.js"></script>
+  <script defer src="./src/js/ui.js"></script>
+  <script defer src="./src/js/app.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "priority": [
+    "user_imported_local_storage",
+    "bundled_assets_art_upload",
+    "procedural_jelly_placeholder"
+  ],
+  "notes": "正式素材上传到 art_assets_upload 后，可由开发者同步至 app/src/main/assets/art_upload/ 或由用户在 App 内「素材管理中心」直接导入设备本地立即生效。"
+}

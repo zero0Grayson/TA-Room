@@ -1,0 +1,5 @@
+{
+  "bundleRoot": "art_upload",
+  "keepApkCompact": true,
+  "placeholderFallback": "procedural_jelly_canvas"
+}

@@ -1,0 +1,27 @@
+# Gradle
+.gradle/
+.kotlin/
+build/
+/captures
+
+# Local configuration
+local.properties
+.env
+
+# Signing material must never be committed
+*.jks
+*.keystore
+debug.keystore
+my-upload-key.jks
+
+# IDE
+.idea/
+*.iml
+.android-preview/
+
+# Native
+.externalNativeBuild/
+.cxx/
+
+# OS
+.DS_Store

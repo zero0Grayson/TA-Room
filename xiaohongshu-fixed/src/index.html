@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>夜巡模拟器</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background: #101A29;
+      color: #F7F1DF;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      overflow: hidden;
+    }
+    #app { height: 100%; }
+    .np-shell { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 0 14px; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+    .np-header { width: 100%; max-width: 760px; min-height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 6px; }
+    .np-brand { display: flex; align-items: center; }
+    .np-wing-left { margin-right: 10px; }
+    .np-wing-right { margin-left: 10px; }
+    .np-brand-title { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 900; font-size: 20px; letter-spacing: 1px; color: #F3CA62; text-shadow: -0.5px -0.5px 0 rgba(255,240,183,.7), 2px 2px 0 #754A34; }
+    .np-brand-sub { margin-top: 2px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9px; letter-spacing: 1.5px; color: #AAB8C4; }
+    .np-header-rule { width: 100%; max-width: 760px; height: 1px; background: rgba(255,255,255,.12); }
+    .np-home-scroll { flex: 1; width: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; align-items: center; padding: 18px 0 24px; }
+    .np-hero { width: 100%; max-width: 760px; height: 272px; border: 3px solid #D4AE58; box-shadow: 7px 7px 0 #080F1B; background: linear-gradient(180deg, #1A2B43 0%, #293C54 58%, #172338 100%); position: relative; overflow: hidden; }
+    .np-hero-copy { position: absolute; left: 20px; top: 22px; bottom: 22px; right: 130px; display: flex; flex-direction: column; justify-content: center; }
+    .np-play-card { width: 100%; max-width: 520px; margin-top: 20px; background: #1C2A3B; border: 2px solid #52677B; box-shadow: 4px 4px 0 #080F1B; padding: 16px 18px; }
+  </style>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <input type="file" id="np-file-input" accept="image/*" style="position:fixed;top:0;left:0;width:1px;height:1px;opacity:0.01;pointer-events:none;">
+  <div id="app">
+    <div class="np-shell">
+      <div class="np-header" id="np-header" role="button" aria-label="夜巡模拟器">
+        <div class="np-brand">
+          <span class="np-wing np-wing-left" aria-hidden="true"></span>
+          <div style="text-align:center">
+            <div class="np-brand-title">夜巡模拟器</div>
+            <div class="np-brand-sub">NIGHT PATROL SIMULATOR</div>
+          </div>
+          <span class="np-wing np-wing-right" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="np-header-rule"></div>
+      <main class="np-home-scroll" id="np-home-static">
+        <section class="np-hero" id="np-hero">
+          <canvas class="np-hero-canvas" id="np-hero-canvas" aria-hidden="true"></canvas>
+          <div class="np-hero-moon" aria-hidden="true"></div>
+          <div class="np-hero-veil" aria-hidden="true"></div>
+          <div class="np-hero-inner-frame" aria-hidden="true"></div>
+          <div class="np-hero-copy">
+            <div class="np-kicker">GOTHAM CITY · NIGHT WATCH</div>
+            <div class="np-hero-title">夜巡小游戏，<br><span class="np-gold">开始夜巡吧！</span></div>
+            <div class="np-hero-subtitle">选择你的义警，穿越哥谭夜空。</div>
+          </div>
+          <div class="np-hero-bird">
+            <div class="np-bird-preview" id="np-static-bird"><img src="./assets/bird_01.webp" alt=""></div>
+            <div class="np-nameplate" id="np-static-bird-name">蝙蝠侠</div>
+          </div>
+        </section>
+        <section class="np-play-card">
+          <div class="np-play-top">
+            <span class="np-ready-label">READY, VIGILANTE?</span>
+            <span class="np-best-mini" id="np-static-best">普通最高分 0</span>
+          </div>
+          <button type="button" class="np-btn np-btn-primary np-start-btn" id="np-static-start">开始游戏</button>
+          <div class="np-current-row">
+            <span class="np-current-label">当前义警：</span>
+            <span class="np-current-name" id="np-static-char-name">蝙蝠侠</span>
+            <button type="button" class="np-change-link" id="np-static-change">更换 ›</button>
+          </div>
+        </section>
+        <section class="np-menu-grid" id="np-static-menu">
+          <button type="button" class="np-menu-tile" data-nav="records"><span class="np-tile-icon">🏆</span><span>历史最高分</span><span class="np-chevron">›</span></button>
+          <button type="button" class="np-menu-tile" data-nav="records"><span class="np-tile-icon">🕘</span><span>最近20次记录</span><span class="np-chevron">›</span></button>
+          <button type="button" class="np-menu-tile" data-nav="category"><span class="np-tile-icon">🎨</span><span>选择皮肤</span><span class="np-chevron">›</span></button>
+          <button type="button" class="np-menu-tile" data-nav="settings"><span class="np-tile-icon">⚙</span><span>设置</span><span class="np-chevron">›</span></button>
+        </section>
+        <div class="np-footer">GOTHAM IS WATCHING&nbsp;&nbsp;✦&nbsp;&nbsp;TAP TO FLY</div>
+        <div class="np-startup-status" id="np-startup-status" role="status">正在读取本地存档…若长时间未就绪，请退出后重新打开。</div>
+      </main>
+    </div>
+  </div>
+  <script defer src="./js/creator-unlock.config.js"></script>
+  <script defer src="./js/storage.js"></script>
+  <script defer src="./js/creator-unlock.js"></script>
+  <script defer src="./js/models.js"></script>
+  <script defer src="./js/assets.js"></script>
+  <script defer src="./js/audio.js"></script>
+  <script defer src="./js/simulation.js"></script>
+  <script defer src="./js/game.js"></script>
+  <script defer src="./js/leaderboard.js"></script>
+  <script defer src="./js/ui.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  User-uploaded custom assets can be several megabytes and are trivially re-uploadable, so keep
+  them out of the cloud backup. Ignored on devices older than API 31; see data_extraction_rules
+  for API 31+.
+-->
+<full-backup-content>
+    <exclude domain="file" path="custom_assets/" />
+</full-backup-content>
