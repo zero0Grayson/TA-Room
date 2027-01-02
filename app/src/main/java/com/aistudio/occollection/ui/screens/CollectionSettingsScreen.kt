@@ -81,11 +81,18 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.aistudio.occollection.core.jelly.OcArtImage
+import com.aistudio.occollection.core.juice.PixelConsolePalette
+import com.aistudio.occollection.core.juice.PixelTriColorBar
+import com.aistudio.occollection.core.juice.pixelConsoleBackground
 import com.aistudio.occollection.core.model.AssetKind
 import com.aistudio.occollection.core.model.AssetSlotSpec
 import com.aistudio.occollection.core.model.AssetStatus
@@ -109,14 +116,16 @@ import com.aistudio.occollection.shimeji.maxConcurrentHugInitiators
 import com.example.R
 
 private object SettingsCream {
-    val Bg = Color(0xFFF7F8FC)
-    val Card = Color(0xFFFFFFFF)
-    val Soft = Color(0xFFF1F4FA)
-    val Hairline = Color(0xFFE5E9F2)
-    val Ink = Color(0xFF1E2433)
-    val InkSub = Color(0xFF647087)
-    val AccentMint = Color(0xFF10B981)
-    val HeroAmber = Color(0xFFFFDC66)
+    val Bg = PixelConsolePalette.BodyBlack
+    val Card = PixelConsolePalette.PanelDark
+    val Soft = PixelConsolePalette.PanelElevated
+    val Hairline = PixelConsolePalette.HairlineDark
+    val Ink = PixelConsolePalette.InkWhite
+    val InkSub = PixelConsolePalette.InkMuted
+    val AccentMint = PixelConsolePalette.PixelGreen
+    val HeroAmber = PixelConsolePalette.PixelYellow
+    val AccentBlue = PixelConsolePalette.PixelBlue
+    val AccentRed = PixelConsolePalette.PixelRed
 }
 
 private enum class SettingsCategory(val label: String) {
@@ -311,7 +320,7 @@ fun CollectionSettingsScreen(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(SettingsCream.Bg)
+                .pixelConsoleBackground()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 10.dp),
@@ -334,13 +343,14 @@ fun CollectionSettingsScreen(
                     },
                     modifier = Modifier.testTag("settings_back_btn"),
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回房间", tint = SettingsCream.Ink)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回房间", tint = SettingsCream.AccentBlue)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "设置与素材",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = "CONSOLE // 设置与素材",
+                        fontSize = 18.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Black,
                         color = SettingsCream.Ink,
                         maxLines = 1,
                         softWrap = false,
@@ -355,21 +365,65 @@ fun CollectionSettingsScreen(
                 }
             }
 
+            // Arcade Console HUD Header Card
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = PixelConsolePalette.ConsoleMatte,
+                border = BorderStroke(1.8.dp, PixelConsolePalette.PixelBlue),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column {
+                    PixelTriColorBar(heightDp = 3.dp)
+                    Box(modifier = Modifier.fillMaxWidth().height(64.dp)) {
+                        OcArtImage(
+                            resId = R.drawable.img_pixel_arcade_panel,
+                            contentDescription = "复古街机控制面板",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(PixelConsolePalette.BodyBlack.copy(alpha = 0.45f))
+                                    .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = "SYS // 桌宠 · 麦克风口型 · 素材工作台",
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Black,
+                                color = PixelConsolePalette.PixelYellow,
+                            )
+                        }
+                    }
+                }
+            }
+
             // Category Filter Tabs
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SettingsCategory.entries.forEach { cat ->
+                val catColors =
+                    listOf(
+                        PixelConsolePalette.PixelBlue,
+                        PixelConsolePalette.PixelRed,
+                        PixelConsolePalette.PixelYellow,
+                        PixelConsolePalette.PixelBlue,
+                    )
+                SettingsCategory.entries.forEachIndexed { idx, cat ->
                     val selected = selectedCategory == cat
+                    val accent = catColors[idx % catColors.size]
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (selected) SettingsCream.Ink else SettingsCream.Card,
-                        border = if (selected) null else BorderStroke(1.dp, SettingsCream.Hairline),
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (selected) accent else SettingsCream.Card,
+                        border = BorderStroke(1.5.dp, if (selected) accent else SettingsCream.Hairline),
                         modifier =
                             Modifier
                                 .defaultMinSize(minHeight = 48.dp)
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(RoundedCornerShape(6.dp))
                                 .clickable {
                                     onPlayJellyClick()
                                     selectedCategory = cat
@@ -382,8 +436,8 @@ fun CollectionSettingsScreen(
                             Text(
                                 text = cat.label,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (selected) Color.White else SettingsCream.InkSub,
+                                fontWeight = FontWeight.Black,
+                                color = if (selected) PixelConsolePalette.BodyBlack else SettingsCream.InkSub,
                                 maxLines = 1,
                                 softWrap = false,
                             )
@@ -480,6 +534,8 @@ fun CollectionSettingsScreen(
                         text = "新增桌宠角色",
                         icon = Icons.Filled.Add,
                         bgColor = SettingsCream.HeroAmber,
+                        contentColor = PixelConsolePalette.BodyBlack,
+                        borderColor = SettingsCream.HeroAmber,
                         onClick = {
                             onPlayJellyClick()
                             val nextIdx = allCharacters.size + 1
@@ -519,7 +575,7 @@ fun CollectionSettingsScreen(
                     )
                     effectiveLines.forEachIndexed { idx, line ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = SettingsCream.Soft,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -545,7 +601,7 @@ fun CollectionSettingsScreen(
                                         }
                                     },
                                 ) {
-                                    Icon(Icons.Filled.DeleteOutline, contentDescription = "删除台词", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Filled.DeleteOutline, contentDescription = "删除台词", tint = SettingsCream.AccentRed, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -563,12 +619,12 @@ fun CollectionSettingsScreen(
                             modifier = Modifier.weight(1f),
                         )
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = SettingsCream.Ink,
+                            shape = RoundedCornerShape(8.dp),
+                            color = SettingsCream.AccentBlue,
                             modifier =
                                 Modifier
                                     .defaultMinSize(minHeight = 48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         val clean = newQuoteInput.trim()
                                         if (clean.isNotEmpty()) {
@@ -582,7 +638,7 @@ fun CollectionSettingsScreen(
                                     }.testTag("settings_add_quote_btn"),
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {
-                                Text("添加", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
+                                Text("添加", fontSize = 12.sp, fontWeight = FontWeight.Black, color = PixelConsolePalette.BodyBlack, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -629,13 +685,14 @@ fun CollectionSettingsScreen(
                             pair.forEach { (id, label) ->
                                 val selected = state.ocRoomState.wallpaperId == id
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (selected) SettingsCream.Ink else SettingsCream.Soft,
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (selected) SettingsCream.AccentBlue else SettingsCream.Soft,
+                                    border = BorderStroke(1.2.dp, if (selected) SettingsCream.AccentBlue else SettingsCream.Hairline),
                                     modifier =
                                         Modifier
                                             .weight(1f)
                                             .defaultMinSize(minHeight = 48.dp)
-                                            .clip(RoundedCornerShape(14.dp))
+                                            .clip(RoundedCornerShape(8.dp))
                                             .clickable {
                                                 onPlayJellyClick()
                                                 onUpdateRoom { it.copy(wallpaperId = id) }
@@ -645,8 +702,8 @@ fun CollectionSettingsScreen(
                                         Text(
                                             text = label,
                                             fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (selected) Color.White else SettingsCream.Ink,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selected) PixelConsolePalette.BodyBlack else SettingsCream.Ink,
                                             maxLines = 1,
                                             softWrap = false,
                                         )
@@ -818,7 +875,9 @@ fun CollectionSettingsScreen(
                     ActionPillButton(
                         text = if (hasOverlayPermission) "同步并刷新桌面桌宠" else "申请悬浮窗权限并去桌面",
                         icon = Icons.Filled.Layers,
-                        bgColor = if (hasOverlayPermission) Color(0xFFEAFAF3) else SettingsCream.HeroAmber,
+                        bgColor = if (hasOverlayPermission) Color(0xFF0E293D) else SettingsCream.HeroAmber,
+                        contentColor = if (hasOverlayPermission) SettingsCream.AccentBlue else PixelConsolePalette.BodyBlack,
+                        borderColor = if (hasOverlayPermission) SettingsCream.AccentBlue else SettingsCream.HeroAmber,
                         onClick = {
                             onPlayJellyClick()
                             onRequestDesktopOverlay()
@@ -860,8 +919,9 @@ fun CollectionSettingsScreen(
                         }
                     }
                     val vowels = remember { listOf(VowelShape.A, VowelShape.E, VowelShape.I, VowelShape.O, VowelShape.U) }
+                    val mouthPreviewOn = state.singingPetSettings.syncWithMusic || state.singingPetSettings.useMicLipSync
                     val previewVowel =
-                        if (state.singingPetSettings.syncWithMusic) {
+                        if (mouthPreviewOn) {
                             vowels[((previewPhase * 0.9f).toInt()) % vowels.size]
                         } else {
                             VowelShape.CLOSED
@@ -885,9 +945,9 @@ fun CollectionSettingsScreen(
                                         vowel = previewVowel,
                                         isBlinking = previewBlink,
                                         swayPhase = previewPhase,
-                                        singIntensity = if (state.singingPetSettings.syncWithMusic) 0.72f else 0f,
+                                        singIntensity = if (mouthPreviewOn) 0.72f else 0f,
                                         facingRight = true,
-                                        showMusicNotes = state.singingPetSettings.syncWithMusic,
+                                        showMusicNotes = mouthPreviewOn,
                                         earStyleId = state.ocRoomState.earStyleId,
                                     )
                                 }
@@ -981,9 +1041,48 @@ fun CollectionSettingsScreen(
                         onValueChange = { v -> onUpdateSingingPet { it.copy(opacity = v.coerceIn(0.15f, 1f)) } },
                     )
                     CompactSwitchRow(
-                        label = "随手机人声对口型 AEIOU",
-                        checked = state.singingPetSettings.syncWithMusic,
-                        onCheckedChange = { v -> onUpdateSingingPet { it.copy(syncWithMusic = v) } },
+                        label = "随手机人声对口型 AEIOU（与麦克风互斥）",
+                        checked = state.singingPetSettings.syncWithMusic && !state.singingPetSettings.useMicLipSync,
+                        onCheckedChange = { v ->
+                            onUpdateSingingPet { cur ->
+                                val nextMap =
+                                    cur.perRoleConfigs.mapValues { (_, rc) ->
+                                        rc.copy(
+                                            syncWithMusic = v,
+                                            useMicLipSync = if (v) false else rc.useMicLipSync,
+                                        )
+                                    }
+                                cur.copy(
+                                    syncWithMusic = v,
+                                    useMicLipSync = if (v) false else cur.useMicLipSync,
+                                    perRoleConfigs = nextMap,
+                                )
+                            }
+                        },
+                    )
+                    CompactSwitchRow(
+                        label = "麦克风说话张嘴（与唱歌互斥）",
+                        checked = state.singingPetSettings.useMicLipSync,
+                        onCheckedChange = { v ->
+                            if (v && !hasAudioSpectrumPermission) {
+                                onRequestAudioSpectrum()
+                            }
+                            onUpdateSingingPet { cur ->
+                                val nextMap =
+                                    cur.perRoleConfigs.mapValues { (_, rc) ->
+                                        rc.copy(
+                                            useMicLipSync = v,
+                                            syncWithMusic = if (v) false else rc.syncWithMusic,
+                                        )
+                                    }
+                                cur.copy(
+                                    useMicLipSync = v,
+                                    syncWithMusic = if (v) false else cur.syncWithMusic,
+                                    perRoleConfigs = nextMap,
+                                )
+                            }
+                        },
+                        testTag = "settings_singing_mic_switch",
                     )
                     CompactSwitchRow(
                         label = "自由散步",
@@ -1002,7 +1101,9 @@ fun CollectionSettingsScreen(
                             ActionPillButton(
                                 text = if (hasOverlayPermission) "召唤 ${activeSingingRoles.size} 位" else "授权悬浮窗",
                                 icon = Icons.Filled.MusicNote,
-                                bgColor = Color(0xFFFFEDF2),
+                                bgColor = Color(0xFF3A1220),
+                                contentColor = PixelConsolePalette.InkWhite,
+                                borderColor = PixelConsolePalette.PixelRed,
                                 onClick = {
                                     onPlayJellyClick()
                                     onRequestSingingOverlay()
@@ -1012,9 +1113,11 @@ fun CollectionSettingsScreen(
                         }
                         Box(modifier = Modifier.weight(1f)) {
                             ActionPillButton(
-                                text = if (hasAudioSpectrumPermission) "频谱已开" else "开启频谱",
+                                text = if (hasAudioSpectrumPermission) "频谱/麦已开" else "授权麦克风",
                                 icon = Icons.Filled.GraphicEq,
-                                bgColor = if (hasAudioSpectrumPermission) Color(0xFFEAFAF3) else SettingsCream.HeroAmber,
+                                bgColor = if (hasAudioSpectrumPermission) Color(0xFF0E293D) else SettingsCream.HeroAmber,
+                                contentColor = if (hasAudioSpectrumPermission) SettingsCream.AccentBlue else PixelConsolePalette.BodyBlack,
+                                borderColor = if (hasAudioSpectrumPermission) SettingsCream.AccentBlue else SettingsCream.HeroAmber,
                                 onClick = {
                                     onPlayJellyClick()
                                     onRequestAudioSpectrum()
@@ -1174,19 +1277,19 @@ fun CollectionSettingsScreen(
                             modifier = Modifier.weight(1f),
                         )
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = SettingsCream.Ink,
+                            shape = RoundedCornerShape(8.dp),
+                            color = SettingsCream.AccentBlue,
                             modifier =
                                 Modifier
                                     .defaultMinSize(minHeight = 48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         onSaveAudioPreset(presetNameInput)
                                         presetNameInput = ""
                                     },
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {
-                                Text("保存", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
+                                Text("保存", fontSize = 12.sp, fontWeight = FontWeight.Black, color = PixelConsolePalette.BodyBlack, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -1246,7 +1349,9 @@ fun CollectionSettingsScreen(
                     ActionPillButton(
                         text = "一键多图按文件名自动导入",
                         icon = Icons.Filled.AutoAwesome,
-                        bgColor = Color(0xFFEEF4FF),
+                        bgColor = Color(0xFF0E293D),
+                        contentColor = SettingsCream.AccentBlue,
+                        borderColor = SettingsCream.AccentBlue,
                         onClick = {
                             onPlayJellyClick()
                             shimejiAutoImportPicker.launch(arrayOf("image/*"))
@@ -1347,14 +1452,14 @@ fun CollectionSettingsScreen(
                                     resolvePairPhasePreview(frameRoleId, effectivePartnerId, phase)
                                 }
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFFECF4FF),
-                                border = BorderStroke(1.dp, Color(0xFFD6E4FF)),
+                                shape = RoundedCornerShape(8.dp),
+                                color = SettingsCream.Soft,
+                                border = BorderStroke(1.2.dp, SettingsCream.AccentBlue.copy(alpha = 0.6f)),
                                 modifier =
                                     Modifier
                                         .weight(1f)
                                         .defaultMinSize(minHeight = 68.dp)
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(RoundedCornerShape(8.dp))
                                         .clickable {
                                             onPlayJellyClick()
                                             onOpenShimejiFrameEditor(
@@ -1372,8 +1477,8 @@ fun CollectionSettingsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = Color.White,
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = PixelConsolePalette.ScreenVoid,
                                         modifier = Modifier.size(48.dp),
                                     ) {
                                         if (previewBmp != null) {
@@ -1465,6 +1570,8 @@ fun CollectionSettingsScreen(
                         text = "新增待机动作",
                         icon = Icons.Filled.Add,
                         bgColor = SettingsCream.HeroAmber,
+                        contentColor = PixelConsolePalette.BodyBlack,
+                        borderColor = SettingsCream.HeroAmber,
                         onClick = {
                             onPlayJellyClick()
                             newIdleName = ""
@@ -1492,7 +1599,9 @@ fun CollectionSettingsScreen(
                     ActionPillButton(
                         text = "进入唱歌桌宠素材编辑器",
                         icon = Icons.Filled.MusicNote,
-                        bgColor = Color(0xFFFFEDF2),
+                        bgColor = Color(0xFF3A1220),
+                        contentColor = PixelConsolePalette.InkWhite,
+                        borderColor = SettingsCream.AccentRed,
                         onClick = {
                             onPlayJellyClick()
                             onOpenSingingPartEditor(state.ocRoomState.activeOcId)
@@ -1532,7 +1641,9 @@ fun CollectionSettingsScreen(
                     ActionPillButton(
                         text = "一键导出「${exportRoleSpec.name}」ZIP 素材包",
                         icon = Icons.Filled.FolderZip,
-                        bgColor = Color(0xFFEAFAF3),
+                        bgColor = Color(0xFF0E293D),
+                        contentColor = SettingsCream.AccentBlue,
+                        borderColor = SettingsCream.AccentBlue,
                         onClick = {
                             onPlayJellyClick()
                             val safeName = exportRoleSpec.name.replace(Regex("""[\\/:*?"<>|]"""), "_")
@@ -1644,7 +1755,7 @@ fun CollectionSettingsScreen(
         val roleSpec = allCharacters.find { it.id == frameRoleId } ?: allCharacters.first()
         AlertDialog(
             onDismissRequest = { showNewIdleDialog = false },
-            containerColor = Color.White,
+            containerColor = PixelConsolePalette.ConsoleMatte,
             title = { Text("新增待机动作", fontWeight = FontWeight.Bold, color = SettingsCream.Ink) },
             text = {
                 OutlinedTextField(
@@ -1675,10 +1786,10 @@ fun CollectionSettingsScreen(
                             "${roleSpec.name} · $clean",
                         )
                     },
-                ) { Text("创建并选图", fontWeight = FontWeight.Bold) }
+                ) { Text("创建并选图", fontWeight = FontWeight.Bold, color = SettingsCream.HeroAmber) }
             },
             dismissButton = {
-                TextButton(onClick = { showNewIdleDialog = false }) { Text("取消") }
+                TextButton(onClick = { showNewIdleDialog = false }) { Text("取消", color = SettingsCream.AccentBlue) }
             },
         )
     }
@@ -1686,7 +1797,7 @@ fun CollectionSettingsScreen(
     renamingAction?.let { target ->
         AlertDialog(
             onDismissRequest = { renamingAction = null },
-            containerColor = Color.White,
+            containerColor = PixelConsolePalette.ConsoleMatte,
             title = { Text("重命名动作", fontWeight = FontWeight.Bold, color = SettingsCream.Ink) },
             text = {
                 OutlinedTextField(
@@ -1702,10 +1813,10 @@ fun CollectionSettingsScreen(
                         onRenameCustomIdleAction(target.id, renameActionInput)
                         renamingAction = null
                     },
-                ) { Text("保存", fontWeight = FontWeight.Bold) }
+                ) { Text("保存", fontWeight = FontWeight.Bold, color = SettingsCream.HeroAmber) }
             },
             dismissButton = {
-                TextButton(onClick = { renamingAction = null }) { Text("取消") }
+                TextButton(onClick = { renamingAction = null }) { Text("取消", color = SettingsCream.AccentBlue) }
             },
         )
     }
@@ -1722,7 +1833,7 @@ fun CollectionSettingsScreen(
             )
         AlertDialog(
             onDismissRequest = { showCreateRoleDialog = false },
-            containerColor = Color.White,
+            containerColor = PixelConsolePalette.ConsoleMatte,
             title = { Text("新增桌宠角色", fontWeight = FontWeight.Bold, color = SettingsCream.Ink) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1753,7 +1864,7 @@ fun CollectionSettingsScreen(
                                                 .align(Alignment.Center)
                                                 .size(10.dp)
                                                 .clip(CircleShape)
-                                                .background(SettingsCream.Ink),
+                                                .background(PixelConsolePalette.BodyBlack),
                                     )
                                 }
                             }
@@ -1786,10 +1897,10 @@ fun CollectionSettingsScreen(
                         showCreateRoleDialog = false
                     },
                     modifier = Modifier.testTag("confirm_create_role_btn"),
-                ) { Text("创建", fontWeight = FontWeight.Bold) }
+                ) { Text("创建", fontWeight = FontWeight.Bold, color = SettingsCream.HeroAmber) }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateRoleDialog = false }) { Text("取消") }
+                TextButton(onClick = { showCreateRoleDialog = false }) { Text("取消", color = SettingsCream.AccentBlue) }
             },
         )
     }
@@ -1797,7 +1908,7 @@ fun CollectionSettingsScreen(
     renamingRole?.let { (targetRoleId, _) ->
         AlertDialog(
             onDismissRequest = { renamingRole = null },
-            containerColor = Color.White,
+            containerColor = PixelConsolePalette.ConsoleMatte,
             title = { Text("编辑角色名字", fontWeight = FontWeight.Bold, color = SettingsCream.Ink) },
             text = {
                 OutlinedTextField(
@@ -1815,10 +1926,10 @@ fun CollectionSettingsScreen(
                         renamingRole = null
                     },
                     modifier = Modifier.testTag("confirm_rename_role_btn"),
-                ) { Text("保存", fontWeight = FontWeight.Bold) }
+                ) { Text("保存", fontWeight = FontWeight.Bold, color = SettingsCream.HeroAmber) }
             },
             dismissButton = {
-                TextButton(onClick = { renamingRole = null }) { Text("取消") }
+                TextButton(onClick = { renamingRole = null }) { Text("取消", color = SettingsCream.AccentBlue) }
             },
         )
     }
@@ -1835,12 +1946,15 @@ private fun AccordionPanel(
 ) {
     val rotation by animateFloatAsState(targetValue = if (expanded) 90f else 0f, label = "accordionArrow")
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(8.dp),
         color = SettingsCream.Card,
-        border = BorderStroke(1.dp, SettingsCream.Hairline),
+        border = BorderStroke(1.5.dp, if (expanded) SettingsCream.AccentBlue else SettingsCream.Hairline),
         modifier = Modifier.fillMaxWidth().testTag(testTag),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
+            if (expanded) {
+                PixelTriColorBar(heightDp = 3.dp)
+            }
             Row(
                 modifier =
                     Modifier
@@ -1873,7 +1987,7 @@ private fun AccordionPanel(
                 Icon(
                     imageVector = Icons.Filled.ChevronRight,
                     contentDescription = if (expanded) "收起" else "展开",
-                    tint = SettingsCream.InkSub,
+                    tint = if (expanded) SettingsCream.AccentBlue else SettingsCream.InkSub,
                     modifier = Modifier.size(20.dp).rotate(rotation),
                 )
             }
@@ -1946,11 +2060,21 @@ private fun RoleManageSwitchRow(
             modifier = Modifier.weight(1f),
         ) {
             if (drawableRes != null) {
-                AsyncImage(
-                    model = drawableRes,
-                    contentDescription = "$label 预览",
-                    modifier = Modifier.size(34.dp).clip(CircleShape),
-                )
+                if (LocalInspectionMode.current) {
+                    Image(
+                        painter = painterResource(id = drawableRes),
+                        contentDescription = "$label 预览",
+                        modifier = Modifier.size(34.dp).clip(CircleShape),
+                    )
+                } else {
+                    AsyncImage(
+                        model = drawableRes,
+                        contentDescription = "$label 预览",
+                        placeholder = painterResource(id = drawableRes),
+                        error = painterResource(id = drawableRes),
+                        modifier = Modifier.size(34.dp).clip(CircleShape),
+                    )
+                }
             } else {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -1959,8 +2083,8 @@ private fun RoleManageSwitchRow(
                     Text(
                         text = label.take(1),
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SettingsCream.Ink,
+                        fontWeight = FontWeight.Black,
+                        color = PixelConsolePalette.BodyBlack,
                     )
                 }
             }
@@ -2015,16 +2139,19 @@ private fun ActionPillButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     bgColor: Color,
     onClick: () -> Unit,
+    contentColor: Color = SettingsCream.Ink,
+    borderColor: Color = SettingsCream.Hairline,
     testTag: String? = null,
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(8.dp),
         color = bgColor,
+        border = BorderStroke(1.2.dp, borderColor),
         modifier =
             Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .clickable(onClick = onClick)
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
     ) {
@@ -2033,9 +2160,9 @@ private fun ActionPillButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = SettingsCream.Ink, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.size(6.dp))
-            Text(text, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SettingsCream.Ink, maxLines = 1, softWrap = false)
+            Text(text, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = contentColor, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -2057,12 +2184,13 @@ private fun DropdownSelectorRow(
         Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = SettingsCream.InkSub, maxLines = 1, softWrap = false)
         Box {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = SettingsCream.Soft,
+                border = BorderStroke(1.dp, SettingsCream.AccentBlue.copy(alpha = 0.6f)),
                 modifier =
                     Modifier
                         .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable { onToggle(true) },
             ) {
                 Row(
@@ -2071,13 +2199,17 @@ private fun DropdownSelectorRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(selectedText, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SettingsCream.Ink, maxLines = 1, softWrap = false)
-                    Icon(Icons.Filled.ArrowDropDown, contentDescription = "选择", tint = SettingsCream.Ink, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.ArrowDropDown, contentDescription = "选择", tint = SettingsCream.AccentBlue, modifier = Modifier.size(18.dp))
                 }
             }
-            DropdownMenu(expanded = expanded, onDismissRequest = { onToggle(false) }) {
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { onToggle(false) },
+                modifier = Modifier.background(PixelConsolePalette.ConsoleMatte),
+            ) {
                 items.forEach { (id, title) ->
                     DropdownMenuItem(
-                        text = { Text(title, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        text = { Text(title, fontSize = 13.sp, color = SettingsCream.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         onClick = { onSelect(id) },
                     )
                 }
@@ -2093,20 +2225,21 @@ private fun MiniFilterChip(
     onClick: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = if (selected) SettingsCream.Ink else SettingsCream.Soft,
+        shape = RoundedCornerShape(6.dp),
+        color = if (selected) SettingsCream.AccentBlue else SettingsCream.Soft,
+        border = BorderStroke(1.dp, if (selected) SettingsCream.AccentBlue else SettingsCream.Hairline),
         modifier =
             Modifier
                 .defaultMinSize(minHeight = 48.dp)
-                .clip(RoundedCornerShape(999.dp))
+                .clip(RoundedCornerShape(6.dp))
                 .clickable(onClick = onClick),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text(
                 text = label,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (selected) Color.White else SettingsCream.InkSub,
+                fontWeight = FontWeight.Bold,
+                color = if (selected) PixelConsolePalette.BodyBlack else SettingsCream.InkSub,
                 maxLines = 1,
                 softWrap = false,
             )

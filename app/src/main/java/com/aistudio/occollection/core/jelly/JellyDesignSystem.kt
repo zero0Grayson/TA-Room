@@ -134,27 +134,27 @@ private val LightJellyColorScheme =
 
 private val DarkJellyColorScheme =
     darkColorScheme(
-        primary = Color(0xFFFF88B2),
-        onPrimary = Color(0xFF330819),
-        primaryContainer = Color(0xFF4D233B),
-        onPrimaryContainer = Color(0xFFFFD8E7),
-        secondary = Color(0xFF6BE3C4),
-        onSecondary = Color(0xFF072B22),
-        secondaryContainer = Color(0xFF1B453C),
-        onSecondaryContainer = Color(0xFFD5FAF0),
-        tertiary = Color(0xFF82C4FF),
-        onTertiary = Color(0xFF0B2540),
-        tertiaryContainer = Color(0xFF1D3A5C),
-        onTertiaryContainer = Color(0xFFD8EEFF),
-        background = JellyPalette.DarkCanvas,
-        onBackground = JellyPalette.DarkInk,
-        surface = JellyPalette.DarkSurface,
-        onSurface = JellyPalette.DarkInk,
-        surfaceVariant = JellyPalette.DarkCard,
-        onSurfaceVariant = JellyPalette.DarkInkSoft,
-        outline = JellyPalette.DarkOutline,
-        error = Color(0xFFFF7A96),
-        onError = Color(0xFF330814),
+        primary = Color(0xFF38BDF8),
+        onPrimary = Color(0xFF090B11),
+        primaryContainer = Color(0xFF1F273B),
+        onPrimaryContainer = Color(0xFFF8FAFC),
+        secondary = Color(0xFFFFE600),
+        onSecondary = Color(0xFF090B11),
+        secondaryContainer = Color(0xFF2B240C),
+        onSecondaryContainer = Color(0xFFFFF4CC),
+        tertiary = Color(0xFFFF3355),
+        onTertiary = Color(0xFFF8FAFC),
+        tertiaryContainer = Color(0xFF381320),
+        onTertiaryContainer = Color(0xFFFFD6DE),
+        background = Color(0xFF090B11),
+        onBackground = Color(0xFFF8FAFC),
+        surface = Color(0xFF161C2B),
+        onSurface = Color(0xFFF8FAFC),
+        surfaceVariant = Color(0xFF1F273B),
+        onSurfaceVariant = Color(0xFF94A3B8),
+        outline = Color(0xFF2B3550),
+        error = Color(0xFFFF3355),
+        onError = Color(0xFFF8FAFC),
     )
 
 private val JellyShapes =
@@ -214,7 +214,7 @@ private val JellyTypography =
 
 @Composable
 fun OcCollectionTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(

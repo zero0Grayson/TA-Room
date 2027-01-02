@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -128,6 +129,23 @@ object StyleE {
     val AlertRed = Color(0xFFEF4444)
     val InkBlack = Color(0xFF111827)
     val Cream = Color(0xFFFFFBF0)
+}
+
+object PixelConsolePalette {
+    val BodyBlack = Color(0xFF090B11)
+    val ConsoleMatte = Color(0xFF111520)
+    val PanelDark = Color(0xFF161C2B)
+    val PanelElevated = Color(0xFF1F273B)
+    val ScreenVoid = Color(0xFF05070C)
+    val PixelBlue = Color(0xFF38BDF8)
+    val CobaltTrim = Color(0xFF2563EB)
+    val PixelRed = Color(0xFFFF3355)
+    val PixelYellow = Color(0xFFFFE600)
+    val PixelGreen = Color(0xFF22C55E)
+    val HairlineDark = Color(0xFF2B3550)
+    val InkWhite = Color(0xFFF8FAFC)
+    val InkMuted = Color(0xFF94A3B8)
+    val PureBlack = Color(0xFF000000)
 }
 
 /**
@@ -623,3 +641,81 @@ fun CandyHudPill(
         }
     }
 }
+
+/**
+ * Matte-black retro pixel console backdrop with fine dark CRT scanlines & faint arcade corner grid.
+ */
+fun Modifier.pixelConsoleBackground(
+    baseColor: Color = PixelConsolePalette.BodyBlack,
+    gridColor: Color = PixelConsolePalette.HairlineDark.copy(alpha = 0.24f),
+    cellDp: Dp = 18.dp,
+): Modifier =
+    this
+        .background(baseColor)
+        .drawBehind {
+            val step = cellDp.toPx()
+            val stroke = 1.dp.toPx()
+            var x = 0f
+            while (x <= size.width) {
+                drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = stroke)
+                x += step
+            }
+            var y = 0f
+            while (y <= size.height) {
+                drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = stroke)
+                y += step
+            }
+        }
+
+/**
+ * Crisp 3-color retro arcade decorative trim bar (Electric Blue / Crimson Red / Arcade Yellow).
+ */
+@Composable
+fun PixelTriColorBar(
+    modifier: Modifier = Modifier,
+    heightDp: Dp = 3.dp,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().height(heightDp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Box(modifier = Modifier.weight(1f).height(heightDp).background(PixelConsolePalette.PixelBlue))
+        Box(modifier = Modifier.weight(1f).height(heightDp).background(PixelConsolePalette.PixelRed))
+        Box(modifier = Modifier.weight(1f).height(heightDp).background(PixelConsolePalette.PixelYellow))
+    }
+}
+
+/**
+ * Matte-black retro console panel with crisp colored bezel border and hard pixel shadow.
+ */
+@Composable
+fun PixelConsolePanel(
+    modifier: Modifier = Modifier,
+    borderColor: Color = PixelConsolePalette.PixelBlue,
+    bodyColor: Color = PixelConsolePalette.PanelDark,
+    cornerRadius: Dp = 6.dp,
+    shadowOffset: Dp = 3.dp,
+    showTriColorTrim: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(10.dp),
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    Column(
+        modifier =
+            modifier
+                .hardShadow(
+                    offsetX = shadowOffset,
+                    offsetY = shadowOffset,
+                    color = PixelConsolePalette.PureBlack,
+                    cornerRadius = cornerRadius,
+                ).clip(shape)
+                .background(bodyColor)
+                .border(BorderStroke(1.8.dp, borderColor), shape),
+    ) {
+        if (showTriColorTrim) {
+            PixelTriColorBar(heightDp = 3.dp)
+        }
+        Box(modifier = Modifier.padding(contentPadding), content = content)
+    }
+}
+

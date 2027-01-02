@@ -837,11 +837,31 @@ internal fun buildSingingPetMiniMenuView(
         },
     )
 
-    // 2. Per-role toggles (对口型 / 散步)
+    // 2. Per-role toggles (对口型 / 麦克风 / 散步)
     val toggleRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     val syncBtn =
         makeChipButton(context, "对口型", PetMenuPalette.ActiveYellow) {
-            current = current.updateRole(selectedRoleId) { it.copy(syncWithMusic = !it.syncWithMusic) }
+            val rc = current.configFor(selectedRoleId)
+            val nextSync = !rc.syncWithMusic
+            current = current.updateRole(selectedRoleId) {
+                it.copy(
+                    syncWithMusic = nextSync,
+                    useMicLipSync = if (nextSync) false else it.useMicLipSync,
+                )
+            }
+            refreshRoleControls()
+            onSettingsChanged(current)
+        }
+    val micBtn =
+        makeChipButton(context, "麦克风", PetMenuPalette.ActiveMint) {
+            val rc = current.configFor(selectedRoleId)
+            val nextMic = !rc.useMicLipSync
+            current = current.updateRole(selectedRoleId) {
+                it.copy(
+                    useMicLipSync = nextMic,
+                    syncWithMusic = if (nextMic) false else it.syncWithMusic,
+                )
+            }
             refreshRoleControls()
             onSettingsChanged(current)
         }
@@ -854,14 +874,22 @@ internal fun buildSingingPetMiniMenuView(
     toggleRow.addView(
         syncBtn,
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            rightMargin = context.dp(4f)
+            rightMargin = context.dp(3f)
+            bottomMargin = context.dp(7f)
+        },
+    )
+    toggleRow.addView(
+        micBtn,
+        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            leftMargin = context.dp(3f)
+            rightMargin = context.dp(3f)
             bottomMargin = context.dp(7f)
         },
     )
     toggleRow.addView(
         wanderBtn,
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            leftMargin = context.dp(4f)
+            leftMargin = context.dp(3f)
             bottomMargin = context.dp(7f)
         },
     )
@@ -1014,6 +1042,12 @@ internal fun buildSingingPetMiniMenuView(
             buildFlatBorderBox(
                 context,
                 if (rc.syncWithMusic) PetMenuPalette.ActiveYellow else PetMenuPalette.ChipNeutral,
+            )
+        micBtn.text = if (rc.useMicLipSync) "麦克风: 开" else "麦克风: 关"
+        micBtn.background =
+            buildFlatBorderBox(
+                context,
+                if (rc.useMicLipSync) PetMenuPalette.ActiveMint else PetMenuPalette.ChipNeutral,
             )
         wanderBtn.text = if (rc.autoWander) "散步: 开" else "散步: 关"
         wanderBtn.background =

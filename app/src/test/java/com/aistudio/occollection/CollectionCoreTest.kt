@@ -1243,4 +1243,43 @@ class CollectionCoreTest {
         assertEquals(ShimejiAnimState.APPEAR, AssetPipeline.classifyShimejiFilename("shime46.png"))
         assertEquals(null, AssetPipeline.classifyShimejiFilename("random_wallpaper_bg.png"))
     }
+
+    @Test
+    fun `microphone lip-sync persists and enforces mutual exclusivity with music singing`() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val repo = com.aistudio.occollection.core.data.CollectionRepository(context)
+
+            repo.updateSingingPetSettings { cur ->
+                cur.copy(
+                    syncWithMusic = true,
+                    useMicLipSync = false,
+                )
+            }
+            var s = repo.stateFlow.first().singingPetSettings
+            assertTrue(s.syncWithMusic)
+            assertFalse(s.useMicLipSync)
+
+            repo.updateSingingPetSettings { cur ->
+                cur.copy(
+                    useMicLipSync = true,
+                    syncWithMusic = true,
+                )
+            }
+            s = repo.stateFlow.first().singingPetSettings
+            assertTrue("Expected useMicLipSync to persist as true", s.useMicLipSync)
+            assertFalse("Expected syncWithMusic to be disabled when useMicLipSync is enabled", s.syncWithMusic)
+
+            val roleCfg =
+                com.aistudio.occollection.core.model.SingingPetRoleConfig(
+                    useMicLipSync = true,
+                    syncWithMusic = true,
+                )
+            repo.updateSingingPetSettings { cur ->
+                cur.copy(perRoleConfigs = cur.perRoleConfigs + ("role_b" to roleCfg))
+            }
+            val resolvedRoleCfg = repo.stateFlow.first().singingPetSettings.configFor("role_b")
+            assertTrue(resolvedRoleCfg.useMicLipSync)
+            assertFalse(resolvedRoleCfg.syncWithMusic)
+        }
 }

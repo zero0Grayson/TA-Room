@@ -203,6 +203,7 @@ data class OcRoomState(
     val activeTableSnackIds: List<String> = listOf("snack_pudding", "snack_strawberry"),
     val customQuotesByRole: Map<String, List<String>> = emptyMap(),
     val roomSingingEnabled: Boolean = false,
+    val roomMicLipSyncEnabled: Boolean = false,
     val earStyleId: String = "ears_none",
     val roomMascotStyle: String = "shimeji",
     val weatherState: String = "starry", // "sunny", "rainy", "starry", "snow"
@@ -347,6 +348,7 @@ data class ShimejiSettings(
 
 data class SingingPetRoleConfig(
     val syncWithMusic: Boolean = true,
+    val useMicLipSync: Boolean = false,
     val autoWander: Boolean = false,
     val bounceStrength: Float = 0.5f,
     val sizeDp: Float = 88f,
@@ -358,6 +360,7 @@ data class SingingPetSettings(
     val enabled: Boolean = false,
     val sizeDp: Float = 88f,
     val syncWithMusic: Boolean = true,
+    val useMicLipSync: Boolean = false,
     val autoWander: Boolean = false,
     val sensitivity: Float = 1.0f,
     val opacity: Float = 1.0f,
@@ -393,7 +396,8 @@ data class SingingPetSettings(
     fun configFor(roleId: String): SingingPetRoleConfig =
         perRoleConfigs[roleId]
             ?: SingingPetRoleConfig(
-                syncWithMusic = syncWithMusic,
+                syncWithMusic = if (useMicLipSync) false else syncWithMusic,
+                useMicLipSync = useMicLipSync,
                 autoWander = autoWander,
                 bounceStrength = 0.5f,
                 sizeDp = sizeDp,
@@ -410,7 +414,10 @@ data class SingingPetSettings(
     }
 
     fun anyRoleNeedsLipSync(activeRoles: List<String>): Boolean =
-        activeRoles.any { configFor(it).syncWithMusic }
+        activeRoles.any { val c = configFor(it); c.syncWithMusic || c.useMicLipSync }
+
+    fun anyRoleNeedsMic(activeRoles: List<String>): Boolean =
+        activeRoles.any { configFor(it).useMicLipSync }
 }
 
 data class CollectionState(

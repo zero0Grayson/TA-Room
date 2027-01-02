@@ -1,5 +1,8 @@
 package com.aistudio.occollection.ui.ocroom
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
@@ -41,13 +44,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -85,14 +95,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.occollection.core.jelly.OcArtImage
 import com.aistudio.occollection.core.juice.JuiceCanvasOverlay
 import com.aistudio.occollection.core.juice.JuiceParticleKind
+import com.aistudio.occollection.core.juice.PixelConsolePalette
+import com.aistudio.occollection.core.juice.PixelTriColorBar
+import com.aistudio.occollection.core.juice.hardShadow
+import com.aistudio.occollection.core.juice.pixelConsoleBackground
 import com.aistudio.occollection.core.juice.rememberJuiceController
 import com.aistudio.occollection.core.juice.triggerJuiceHaptic
 import com.aistudio.occollection.core.model.CollectionState
@@ -100,6 +116,7 @@ import com.aistudio.occollection.core.model.OcRoomState
 import com.aistudio.occollection.core.model.RoomCatalogItem
 import com.aistudio.occollection.core.registry.GameRegistry
 import com.aistudio.occollection.shimeji.CozySittingOcRenderer
+import com.aistudio.occollection.shimeji.MicrophoneLipSyncEngine
 import com.aistudio.occollection.shimeji.OcAppearanceSpec
 import com.aistudio.occollection.shimeji.SharedLipSyncHub
 import com.aistudio.occollection.shimeji.ShimejiAnimState
@@ -116,13 +133,13 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private object CottageColors {
-    val CanvasCream = Color(0xFFF7F8FC)
-    val CardWhite = Color(0xFFFFFFFF)
-    val HairlineBorder = Color(0xFFE5E9F2)
-    val InkPrimary = Color(0xFF1E2433)
-    val InkSecondary = Color(0xFF647087)
-    val AccentPink = Color(0xFFFF6B97)
-    val HeroAmber = Color(0xFFFFDC66)
+    val CanvasCream = PixelConsolePalette.BodyBlack
+    val CardWhite = PixelConsolePalette.PanelDark
+    val HairlineBorder = PixelConsolePalette.HairlineDark
+    val InkPrimary = PixelConsolePalette.InkWhite
+    val InkSecondary = PixelConsolePalette.InkMuted
+    val AccentPink = PixelConsolePalette.PixelRed
+    val HeroAmber = PixelConsolePalette.PixelYellow
     val WoodPlankLight = Color(0xFFEBD0AC)
     val WoodPlankMid = Color(0xFFDFBE93)
     val WoodTrim = Color(0xFFA9744F)
@@ -145,12 +162,12 @@ private val RoomFurnitureObjects =
         RoomFurnitureSpec(
             id = "bed",
             label = "温馨双人床",
-            drawableRes = R.drawable.img_room_pet_cushion,
+            drawableRes = R.drawable.img_room_bed,
             worldXFrac = 0.20f,
             worldYFrac = 0.42f,
             walkXFrac = 0.22f,
             walkYFrac = 0.58f,
-            sizeRatioOfStage = 0.30f,
+            sizeRatioOfStage = 0.32f,
         ),
         RoomFurnitureSpec(
             id = "wardrobe",
@@ -236,6 +253,9 @@ fun OcRoomScreen(
 
     val isSingingStyle = room.roomMascotStyle == "singing"
 
+    var windowMode by remember { mutableStateOf(RoomWindowMode.ROOM) }
+    var showRoleDropdown by remember { mutableStateOf(false) }
+
     var showComputerModal by remember { mutableStateOf(false) }
     var showShopModal by remember { mutableStateOf(false) }
     var showBedModal by remember { mutableStateOf(false) }
@@ -246,6 +266,24 @@ fun OcRoomScreen(
     var showPetsModal by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showStarDialog by remember { mutableStateOf(false) }
+
+    val micPermissionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            if (granted) {
+                onUpdateRoom {
+                    it.copy(
+                        roomMascotStyle = "singing",
+                        roomMicLipSyncEnabled = true,
+                        roomSingingEnabled = false,
+                    )
+                }
+                onNotify("麦克风对口型已开启！对着手机说话角色会实时张嘴（已自动关闭唱歌模式）")
+            } else {
+                onNotify("需要麦克风权限才能开启实时说话对口型")
+            }
+        }
 
     val frameRepo =
         remember(context, stageRoleId, assetRefreshTick) {
@@ -290,7 +328,9 @@ fun OcRoomScreen(
         label = "breathScale",
     )
 
-    val singingCaptureActive = isSingingStyle && room.roomSingingEnabled
+    val singingCaptureActive = isSingingStyle && room.roomSingingEnabled && !room.roomMicLipSyncEnabled
+    val micCaptureActive = isSingingStyle && room.roomMicLipSyncEnabled && !room.roomSingingEnabled
+
     DisposableEffect(singingCaptureActive) {
         if (singingCaptureActive) {
             SharedLipSyncHub.acquire(context)
@@ -304,6 +344,20 @@ fun OcRoomScreen(
         }
     }
 
+    DisposableEffect(micCaptureActive) {
+        if (micCaptureActive) {
+            val started = MicrophoneLipSyncEngine.start(context)
+            if (!started) {
+                onUpdateRoom { it.copy(roomMicLipSyncEnabled = false) }
+            }
+        }
+        onDispose {
+            if (micCaptureActive) {
+                MicrophoneLipSyncEngine.stop()
+            }
+        }
+    }
+
     val customIdleIds =
         remember(state.customShimejiIdleActions, stageRoleId, assetRefreshTick) {
             state.customShimejiIdleActions
@@ -312,6 +366,7 @@ fun OcRoomScreen(
         }
     val latestCustomIdleIds by rememberUpdatedState(customIdleIds)
     val latestSingingCapture by rememberUpdatedState(singingCaptureActive)
+    val latestMicCapture by rememberUpdatedState(micCaptureActive)
     val latestJoystick by rememberUpdatedState(joystickDir)
     val tableSnacks =
         remember(room.activeTableSnackIds) {
@@ -394,7 +449,7 @@ fun OcRoomScreen(
             "window" -> showWindowModal = true
             "fish_tank" -> showFishTankModal = true
             "shop" -> showShopModal = true
-            "computer" -> showComputerModal = true
+            "computer" -> windowMode = RoomWindowMode.COMPUTER_HOME
             "snacks" -> {
                 val snack = latestTableSnacks.firstOrNull() ?: GameRegistry.roomSnackCatalog.first()
                 eatSnack(snack)
@@ -446,7 +501,11 @@ fun OcRoomScreen(
                         }
                     }
 
-                    if (latestSingingCapture) {
+                    if (latestMicCapture) {
+                        val s = MicrophoneLipSyncEngine.sample()
+                        activeVowel = s.vowel
+                        singIntensity = s.intensity
+                    } else if (latestSingingCapture) {
                         val s = SharedLipSyncHub.sample(ns / 1_000_000_000f, 1.0f, true)
                         activeVowel = s.vowel
                         singIntensity = s.intensity
@@ -466,10 +525,20 @@ fun OcRoomScreen(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(CottageColors.CanvasCream)
+                .pixelConsoleBackground()
                 .navigationBarsPadding()
                 .onGloballyPositioned { rootOffset = it.positionInRoot() },
     ) {
+        OcArtImage(
+            resId = R.drawable.img_pixel_console_shell,
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = 0.24f },
+        )
+
         BoxWithConstraints(
             modifier =
                 Modifier
@@ -478,81 +547,119 @@ fun OcRoomScreen(
                     .align(Alignment.Center)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
-            val squareSideDp = minOf(maxWidth, (maxHeight - 284.dp).coerceAtLeast(210.dp))
+            val squareSideDp = minOf(maxWidth, (maxHeight - 294.dp).coerceAtLeast(204.dp))
 
             Column(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // ================= 1. TOP BAR (PROFILE, STARS, SETTINGS) =================
+                // ================= 1. TOP BAR (角色名 [切换 ▾] | [代币 ⭐] [齿轮 ⚙️]) =================
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = CottageColors.CardWhite,
-                        border = BorderStroke(1.dp, CottageColors.HairlineBorder),
-                        modifier =
-                            Modifier
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable {
-                                    onPlayJellyClick()
-                                    showRenameDialog = true
-                                }.testTag("room_profile_card"),
-                    ) {
+                    Box {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Box(
+                            Text(
+                                text = activeOc.name,
+                                fontSize = 18.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Black,
+                                color = PixelConsolePalette.InkWhite,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
-                                        .background(CottageColors.HeroAmber, RoundedCornerShape(999.dp))
-                                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                                        .widthIn(max = 132.dp)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clickable {
+                                            onPlayJellyClick()
+                                            showRenameDialog = true
+                                        }.padding(vertical = 10.dp)
+                                        .testTag("room_top_role_name"),
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = PixelConsolePalette.PanelDark,
+                                border = BorderStroke(1.6.dp, PixelConsolePalette.PixelBlue),
+                                modifier =
+                                    Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable {
+                                            onPlayJellyClick()
+                                            showRoleDropdown = true
+                                        }.testTag("room_role_switch_dropdown_btn"),
                             ) {
-                                Text(
-                                    text = "Lv.${room.level}",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CottageColors.InkPrimary,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = room.ocName,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CottageColors.InkPrimary,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                val pct = (room.currentXp.toFloat() / room.maxXp.toFloat()).coerceIn(0f, 1f)
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .width(68.dp)
-                                            .height(4.dp)
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(Color(0xFFEDF0F7)),
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth(pct)
-                                                .height(4.dp)
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .background(CottageColors.AccentPink),
+                                    Text(
+                                        text = "切换",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PixelConsolePalette.InkWhite,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                    Icon(
+                                        Icons.Filled.ArrowDropDown,
+                                        contentDescription = "切换角色",
+                                        tint = PixelConsolePalette.PixelBlue,
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
                             }
+                        }
+
+                        DropdownMenu(
+                            expanded = showRoleDropdown,
+                            onDismissRequest = { showRoleDropdown = false },
+                            modifier = Modifier.background(PixelConsolePalette.ConsoleMatte),
+                        ) {
+                            allCharacters.forEach { character ->
+                                val selected = character.id == stageRoleId
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (selected) "✓ ${character.name}" else character.name,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (selected) PixelConsolePalette.PixelYellow else PixelConsolePalette.InkWhite,
+                                        )
+                                    },
+                                    onClick = {
+                                        onPlayJellyClick()
+                                        showRoleDropdown = false
+                                        onUpdateRoom { it.copy(activeOcId = character.id, ocName = character.name) }
+                                        mascot = LivingRoomMascotStepper.triggerHappyHop(mascot, "♪")
+                                    },
+                                )
+                            }
+                            HorizontalDivider(color = PixelConsolePalette.HairlineDark)
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.Edit,
+                                        contentDescription = null,
+                                        tint = PixelConsolePalette.PixelBlue,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                text = { Text("修改当前角色名", color = PixelConsolePalette.InkWhite) },
+                                onClick = {
+                                    onPlayJellyClick()
+                                    showRoleDropdown = false
+                                    showRenameDialog = true
+                                },
+                            )
                         }
                     }
 
@@ -561,44 +668,45 @@ fun OcRoomScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = CottageColors.CardWhite,
-                            border = BorderStroke(1.dp, CottageColors.HairlineBorder),
+                            shape = RoundedCornerShape(6.dp),
+                            color = PixelConsolePalette.PanelDark,
+                            border = BorderStroke(1.6.dp, PixelConsolePalette.PixelYellow),
                             modifier =
                                 Modifier
                                     .defaultMinSize(minHeight = 48.dp)
-                                    .clip(RoundedCornerShape(999.dp))
+                                    .clip(RoundedCornerShape(6.dp))
                                     .clickable {
                                         onPlayJellyClick()
                                         showStarDialog = true
                                     }.testTag("room_star_badge"),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Icon(Icons.Filled.Star, contentDescription = "星星糖", tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
+                                Icon(Icons.Filled.Star, contentDescription = "代币星星糖", tint = PixelConsolePalette.PixelYellow, modifier = Modifier.size(17.dp))
                                 Text(
                                     text = "${room.starCount}",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CottageColors.InkPrimary,
+                                    fontSize = 14.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Black,
+                                    color = PixelConsolePalette.InkWhite,
                                     maxLines = 1,
                                     softWrap = false,
                                 )
-                                Icon(Icons.Filled.Add, contentDescription = "每日签到", tint = CottageColors.InkSecondary, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Filled.Add, contentDescription = "每日签到", tint = PixelConsolePalette.PixelBlue, modifier = Modifier.size(15.dp))
                             }
                         }
 
                         Surface(
-                            shape = CircleShape,
-                            color = CottageColors.CardWhite,
-                            border = BorderStroke(1.dp, CottageColors.HairlineBorder),
+                            shape = RoundedCornerShape(8.dp),
+                            color = PixelConsolePalette.PanelDark,
+                            border = BorderStroke(1.6.dp, PixelConsolePalette.PixelRed),
                             modifier =
                                 Modifier
                                     .size(48.dp)
-                                    .clip(CircleShape)
+                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         onPlayJellyClick()
                                         onOpenSettings()
@@ -608,114 +716,310 @@ fun OcRoomScreen(
                                 Icon(
                                     Icons.Filled.Settings,
                                     contentDescription = "设置",
-                                    tint = CottageColors.InkPrimary,
-                                    modifier = Modifier.size(20.dp),
+                                    tint = PixelConsolePalette.InkWhite,
+                                    modifier = Modifier.size(21.dp),
                                 )
                             }
                         }
                     }
                 }
 
-                // ================= 2. ABOVE SQUARE VIEWPORT: MOOD/SATIETY + STYLE SWITCHER =================
+                // ================= 2. SUB-TOP BAR ([状态栏] | [一些按钮]) =================
                 Row(
                     modifier = Modifier.width(squareSideDp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // Left: [状态栏]
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = CottageColors.CardWhite,
-                        border = BorderStroke(1.dp, CottageColors.HairlineBorder),
+                        shape = RoundedCornerShape(6.dp),
+                        color = PixelConsolePalette.PanelDark,
+                        border = BorderStroke(1.6.dp, PixelConsolePalette.PixelBlue),
+                        modifier =
+                            Modifier
+                                .weight(1.08f)
+                                .defaultMinSize(minHeight = 52.dp)
+                                .testTag("room_status_bar"),
                     ) {
-                        Text(
-                            text = "心情 ${room.mood} · 饱食 ${room.satiety}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = CottageColors.InkPrimary,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (isSingingStyle) CottageColors.HeroAmber else CottageColors.CardWhite,
-                            border = BorderStroke(1.dp, CottageColors.HairlineBorder),
-                            modifier =
-                                Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .clickable {
-                                        onPlayJellyClick()
-                                        val next = if (isSingingStyle) "shimeji" else "singing"
-                                        onUpdateRoom { it.copy(roomMascotStyle = next) }
-                                    }.testTag("room_toggle_preview_mode"),
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        Column {
+                            PixelTriColorBar(heightDp = 3.dp)
+                            Column(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .background(PixelConsolePalette.PixelYellow, RoundedCornerShape(3.dp))
+                                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                                    ) {
+                                        Text(
+                                            text = "Lv.${room.level}",
+                                            fontSize = 10.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.Black,
+                                            color = PixelConsolePalette.BodyBlack,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                    val pct = (room.currentXp.toFloat() / room.maxXp.toFloat()).coerceIn(0f, 1f)
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .weight(1f)
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(PixelConsolePalette.ScreenVoid),
+                                    ) {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth(pct)
+                                                    .height(6.dp)
+                                                    .clip(RoundedCornerShape(2.dp))
+                                                    .background(PixelConsolePalette.PixelRed),
+                                        )
+                                    }
+                                }
                                 Text(
-                                    text = if (isSingingStyle) "换装小人" else "Shimeji小人",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CottageColors.InkPrimary,
+                                    text = "心情 ${room.mood} · 饱食 ${room.satiety}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = PixelConsolePalette.PixelBlue,
                                     maxLines = 1,
                                     softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
+                    }
 
-                        if (isSingingStyle) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (room.roomSingingEnabled) Color(0xFFFFEDF2) else CottageColors.CardWhite,
-                                border = BorderStroke(1.dp, CottageColors.HairlineBorder),
-                                modifier =
-                                    Modifier
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .clickable {
-                                            onPlayJellyClick()
-                                            onUpdateRoom { it.copy(roomSingingEnabled = !it.roomSingingEnabled) }
-                                        }.testTag("room_singing_toggle"),
+                    // Right: [一些按钮] (形态切换 + 始终可见且互斥的唱歌/麦克风开关)
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = PixelConsolePalette.PanelDark,
+                        border = BorderStroke(1.6.dp, PixelConsolePalette.PixelRed),
+                        modifier =
+                            Modifier
+                                .weight(1.0f)
+                                .defaultMinSize(minHeight = 52.dp)
+                                .testTag("room_action_buttons_box"),
+                    ) {
+                        Column {
+                            PixelTriColorBar(heightDp = 3.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                Surface(
+                                    shape = RoundedCornerShape(5.dp),
+                                    color = if (isSingingStyle) PixelConsolePalette.PixelYellow else PixelConsolePalette.PanelElevated,
+                                    border = BorderStroke(1.dp, if (isSingingStyle) PixelConsolePalette.PixelYellow else PixelConsolePalette.HairlineDark),
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .defaultMinSize(minHeight = 44.dp)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .clickable {
+                                                onPlayJellyClick()
+                                                val next = if (isSingingStyle) "shimeji" else "singing"
+                                                onUpdateRoom { it.copy(roomMascotStyle = next) }
+                                            }.testTag("room_toggle_preview_mode"),
                                 ) {
-                                    Icon(Icons.Filled.MusicNote, contentDescription = "对口型", tint = CottageColors.InkPrimary, modifier = Modifier.size(15.dp))
-                                    Text(
-                                        text = if (room.roomSingingEnabled) "唱歌" else "静音",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = CottageColors.InkPrimary,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 4.dp),
+                                    ) {
+                                        Text(
+                                            text = if (isSingingStyle) "唱歌宠" else "Shimeji",
+                                            fontSize = 10.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.Black,
+                                            color = if (isSingingStyle) PixelConsolePalette.BodyBlack else PixelConsolePalette.InkWhite,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
+
+                                // Music Singing Toggle (mutually exclusive with Microphone)
+                                val singingOn = isSingingStyle && room.roomSingingEnabled && !room.roomMicLipSyncEnabled
+                                Surface(
+                                    shape = RoundedCornerShape(5.dp),
+                                    color = if (singingOn) Color(0xFF3A1220) else PixelConsolePalette.PanelElevated,
+                                    border =
+                                        BorderStroke(
+                                            1.2.dp,
+                                            if (singingOn) PixelConsolePalette.PixelRed else PixelConsolePalette.HairlineDark,
+                                        ),
+                                    modifier =
+                                        Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .clickable {
+                                                onPlayJellyClick()
+                                                onUpdateRoom { cur ->
+                                                    val enableSing = !(cur.roomMascotStyle == "singing" && cur.roomSingingEnabled && !cur.roomMicLipSyncEnabled)
+                                                    cur.copy(
+                                                        roomMascotStyle = if (enableSing) "singing" else cur.roomMascotStyle,
+                                                        roomSingingEnabled = enableSing,
+                                                        roomMicLipSyncEnabled = if (enableSing) false else cur.roomMicLipSyncEnabled,
+                                                    )
+                                                }
+                                            }.testTag("room_singing_toggle"),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Filled.MusicNote,
+                                            contentDescription = "唱歌对口型",
+                                            tint = if (singingOn) PixelConsolePalette.PixelRed else PixelConsolePalette.InkMuted,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+
+                                // Microphone Lip-Sync Toggle (always reachable; auto-switches to singing style & mutually exclusive with Music Singing)
+                                val micOn = isSingingStyle && room.roomMicLipSyncEnabled && !room.roomSingingEnabled
+                                val micPulse = micOn && singIntensity > 0.05f
+                                Surface(
+                                    shape = RoundedCornerShape(5.dp),
+                                    color = if (micOn) Color(0xFF0E293D) else PixelConsolePalette.PanelElevated,
+                                    border =
+                                        BorderStroke(
+                                            1.2.dp,
+                                            if (micOn) PixelConsolePalette.PixelBlue else PixelConsolePalette.HairlineDark,
+                                        ),
+                                    modifier =
+                                        Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .clickable {
+                                                onPlayJellyClick()
+                                                if (micOn) {
+                                                    onUpdateRoom { it.copy(roomMicLipSyncEnabled = false) }
+                                                    onNotify("麦克风对口型已关闭")
+                                                } else if (MicrophoneLipSyncEngine.hasRecordPermission(context)) {
+                                                    onUpdateRoom {
+                                                        it.copy(
+                                                            roomMascotStyle = "singing",
+                                                            roomMicLipSyncEnabled = true,
+                                                            roomSingingEnabled = false,
+                                                        )
+                                                    }
+                                                    onNotify("麦克风对口型已开启！对着手机说话角色会张嘴")
+                                                } else {
+                                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                                }
+                                            }.testTag("room_mic_toggle"),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            if (micOn) Icons.Filled.Mic else Icons.Filled.MicOff,
+                                            contentDescription = "麦克风对口型",
+                                            tint =
+                                                when {
+                                                    micPulse -> PixelConsolePalette.PixelGreen
+                                                    micOn -> PixelConsolePalette.PixelBlue
+                                                    else -> PixelConsolePalette.InkMuted
+                                                },
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        if (micOn) {
+                                            Box(
+                                                modifier =
+                                                    Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .padding(3.dp)
+                                                        .size(5.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (micPulse) PixelConsolePalette.PixelGreen else PixelConsolePalette.PixelBlue),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // ================= 3. 1:1 SQUARE STARDEW-STYLE ROOM WINDOW =================
-                BoxWithConstraints(
-                    modifier =
-                        Modifier
-                            .size(squareSideDp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .border(1.5.dp, CottageColors.HairlineBorder, RoundedCornerShape(24.dp))
-                            .onGloballyPositioned {
-                                stageOrigin = it.positionInRoot()
-                                stageSize = it.size
-                            }.pointerInput(stageRoleId, roleQuotes, room.activeTableSnackIds) {
+                // ================= 3. CENTER WINDOW (Pixel Console Bezel around Room OR Computer) =================
+                if (windowMode != RoomWindowMode.ROOM) {
+                    RoomComputerMonitorView(
+                        mode = windowMode,
+                        onBackToRoom = { windowMode = RoomWindowMode.ROOM },
+                        onBackToComputerHome = { windowMode = RoomWindowMode.COMPUTER_HOME },
+                        onOpenShopping = { showShopModal = true },
+                        onOpenGameList = { windowMode = RoomWindowMode.COMPUTER_GAMES },
+                        onSelectGame = onOpenGame,
+                        onPlayJellyClick = onPlayJellyClick,
+                        modifier = Modifier.size(squareSideDp),
+                    )
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = PixelConsolePalette.ConsoleMatte,
+                        border = BorderStroke(2.5.dp, PixelConsolePalette.PixelBlue),
+                        modifier =
+                            Modifier
+                                .size(squareSideDp)
+                                .hardShadow(4.dp, 4.dp, PixelConsolePalette.PureBlack, 10.dp),
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // Top retro handheld bezel strip
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .background(PixelConsolePalette.BodyBlack)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(if (micCaptureActive) PixelConsolePalette.PixelGreen else PixelConsolePalette.PixelRed),
+                                    )
+                                    Text(
+                                        text = if (micCaptureActive) "MIC LIVE // 说话对口型" else "OC-DECK // 像素小屋",
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (micCaptureActive) PixelConsolePalette.PixelGreen else PixelConsolePalette.InkMuted,
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Box(modifier = Modifier.size(10.dp, 5.dp).background(PixelConsolePalette.PixelBlue))
+                                    Box(modifier = Modifier.size(10.dp, 5.dp).background(PixelConsolePalette.PixelRed))
+                                    Box(modifier = Modifier.size(10.dp, 5.dp).background(PixelConsolePalette.PixelYellow))
+                                }
+                            }
+
+                            BoxWithConstraints(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
+                                        .onGloballyPositioned {
+                                            stageOrigin = it.positionInRoot()
+                                            stageSize = it.size
+                                        }.pointerInput(stageRoleId, roleQuotes, room.activeTableSnackIds) {
                                 detectTapGestures { localPos ->
                                     val stW = size.width.toFloat().coerceAtLeast(1f)
                                     val stH = size.height.toFloat().coerceAtLeast(1f)
@@ -838,9 +1142,9 @@ fun OcRoomScreen(
                         )
                     }
 
-                    // Draggable transparent snack items floating right beside the snack tray (no container card!)
-                    val snackAnchorX = worldW * 0.87f - camX
-                    val snackAnchorY = worldH * 0.67f - camY - stageW * 0.12f
+                    // Draggable transparent snack items floating right beside the snack tray (worldXFrac=0.35, worldYFrac=0.72)
+                    val snackAnchorX = worldW * 0.35f - camX
+                    val snackAnchorY = worldH * 0.72f - camY - stageW * 0.12f
                     Row(
                         modifier =
                             Modifier.offset {
@@ -928,7 +1232,7 @@ fun OcRoomScreen(
                                             swayPhase = mascot.animTimerSec * 2.4f,
                                             singIntensity = singIntensity,
                                             facingRight = mascot.facingRight,
-                                            showMusicNotes = room.roomSingingEnabled,
+                                            showMusicNotes = singingCaptureActive || micCaptureActive,
                                             bounceStrength = 0.55f,
                                             earStyleId = room.earStyleId,
                                         )
@@ -952,7 +1256,7 @@ fun OcRoomScreen(
                                             singIntensity = singIntensity,
                                             facingRight = mascot.facingRight,
                                             holdingConsole = false,
-                                            showMusicNotes = room.roomSingingEnabled,
+                                            showMusicNotes = singingCaptureActive || micCaptureActive,
                                         )
                                     }
                                 }
@@ -1071,7 +1375,7 @@ fun OcRoomScreen(
                         }
                     }
 
-                    // Dialogue bubble floating ABOVE OC's head (clamped horizontally inside the square viewport)
+                    // Dialogue bubble floating ABOVE OC's head (dark pixel console style)
                     var bubbleWidthPx by remember { mutableIntStateOf(200) }
                     val maxBubbleX = (stageW - bubbleWidthPx - with(density) { 8.dp.toPx() }).coerceAtLeast(8f)
                     val bubbleX = (feetScreenX - bubbleWidthPx * 0.5f).coerceIn(with(density) { 8.dp.toPx() }, maxBubbleX)
@@ -1088,9 +1392,9 @@ fun OcRoomScreen(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = CottageColors.CardWhite.copy(alpha = 0.96f),
-                                border = BorderStroke(1.2.dp, CottageColors.HairlineBorder),
+                                shape = RoundedCornerShape(8.dp),
+                                color = PixelConsolePalette.ConsoleMatte.copy(alpha = 0.95f),
+                                border = BorderStroke(1.5.dp, PixelConsolePalette.PixelBlue),
                                 modifier =
                                     Modifier
                                         .widthIn(max = squareSideDp * 0.72f)
@@ -1101,7 +1405,7 @@ fun OcRoomScreen(
                                     text = currentDialogue,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = CottageColors.InkPrimary,
+                                    color = PixelConsolePalette.InkWhite,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
@@ -1115,7 +1419,7 @@ fun OcRoomScreen(
                                         lineTo(size.width * 0.5f, size.height)
                                         close()
                                     }
-                                drawPath(path = path, color = CottageColors.CardWhite.copy(alpha = 0.96f))
+                                drawPath(path = path, color = PixelConsolePalette.PixelBlue)
                             }
                         }
                     }
@@ -1124,8 +1428,8 @@ fun OcRoomScreen(
                     mascot.bubbleSymbol?.let { sym ->
                         Surface(
                             shape = CircleShape,
-                            color = CottageColors.CardWhite.copy(alpha = 0.96f),
-                            border = BorderStroke(1.dp, CottageColors.HairlineBorder),
+                            color = PixelConsolePalette.ConsoleMatte.copy(alpha = 0.96f),
+                            border = BorderStroke(1.2.dp, PixelConsolePalette.PixelYellow),
                             modifier =
                                 Modifier.offset {
                                     IntOffset(
@@ -1142,79 +1446,151 @@ fun OcRoomScreen(
                                     text = sym,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (sym == "❤") CottageColors.AccentPink else CottageColors.InkPrimary,
+                                    color = if (sym == "❤") PixelConsolePalette.PixelRed else PixelConsolePalette.PixelYellow,
                                     maxLines = 1,
                                     softWrap = false,
                                 )
                             }
                         }
                     }
-                }
+                            }
+                        }
+                    }
+                } // end else (windowMode == ROOM)
 
-                // ================= 4. 360-DEGREE DRAGGABLE DIRECTIONAL WHEEL (`方向转盘`) =================
-                RoomDirectionWheel(
-                    onDirectionChanged = { dir -> joystickDir = dir },
-                    modifier = Modifier.testTag("room_direction_wheel"),
-                )
-
-                // ================= 5. CLEAN `◀ 角色名 ▶` SWITCHER =================
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = CottageColors.CardWhite,
-                    border = BorderStroke(1.dp, CottageColors.HairlineBorder),
-                    modifier = Modifier.widthIn(min = 216.dp, max = 300.dp),
+                // ================= 4. CONTROLS AREA (Sketch: 十字方向键 | 一些按钮 | 移动摇杆) =================
+                Row(
+                    modifier = Modifier.width(squareSideDp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                    // Left: Cross D-Pad (上/下/左/右)
+                    RoomCrossDPad(
+                        onDirection = { dir ->
+                            onPlayJellyClick()
+                            if (windowMode != RoomWindowMode.ROOM) {
+                                windowMode = RoomWindowMode.ROOM
+                            }
+                            mascot =
+                                LivingRoomMascotStepper.walkToFloorPoint(
+                                    state = mascot,
+                                    xFrac = mascot.xFrac + dir.x * 0.14f,
+                                    yFrac = mascot.yFrac + dir.y * 0.12f,
+                                )
+                        },
+                    )
+
+                    // Center: Quick room interaction buttons (吃零食 / 睡觉 / 宠物窝 / 衣柜)
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        IconButton(
-                            onClick = {
-                                onPlayJellyClick()
-                                val prevIdx = (currentRoleIndex - 1 + allCharacters.size) % allCharacters.size
-                                val prevChar = allCharacters[prevIdx]
-                                onUpdateRoom { it.copy(activeOcId = prevChar.id, ocName = prevChar.name) }
-                                mascot = LivingRoomMascotStepper.triggerHappyHop(mascot, "♪")
-                            },
-                            modifier = Modifier.testTag("room_role_prev"),
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = "上一个角色",
-                                tint = CottageColors.InkPrimary,
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            RoomQuickChipButton(
+                                label = "吃零食",
+                                emoji = "🥪",
+                                onClick = {
+                                    windowMode = RoomWindowMode.ROOM
+                                    val snack = latestTableSnacks.firstOrNull() ?: GameRegistry.roomSnackCatalog.first()
+                                    eatSnack(snack)
+                                },
+                                testTag = "room_quick_snack",
+                            )
+                            RoomQuickChipButton(
+                                label = "睡觉",
+                                emoji = "💤",
+                                onClick = {
+                                    onPlayJellyClick()
+                                    windowMode = RoomWindowMode.ROOM
+                                    val bed = RoomFurnitureObjects.first { it.id == "bed" }
+                                    mascot =
+                                        LivingRoomMascotStepper.walkToFloorPoint(
+                                            state = mascot,
+                                            xFrac = bed.walkXFrac,
+                                            yFrac = bed.walkYFrac,
+                                            furnitureId = "bed",
+                                        )
+                                },
+                                testTag = "room_quick_sleep",
                             )
                         }
-                        Text(
-                            text = activeOc.name,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = CottageColors.InkPrimary,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = 10.dp)
-                                    .testTag("room_role_name"),
-                        )
-                        IconButton(
-                            onClick = {
-                                onPlayJellyClick()
-                                val nextIdx = (currentRoleIndex + 1) % allCharacters.size
-                                val nextChar = allCharacters[nextIdx]
-                                onUpdateRoom { it.copy(activeOcId = nextChar.id, ocName = nextChar.name) }
-                                mascot = LivingRoomMascotStepper.triggerHappyHop(mascot, "♪")
-                            },
-                            modifier = Modifier.testTag("room_role_next"),
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "下一个角色",
-                                tint = CottageColors.InkPrimary,
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            RoomQuickChipButton(
+                                label = "宠物窝",
+                                emoji = "🐾",
+                                onClick = {
+                                    onPlayJellyClick()
+                                    windowMode = RoomWindowMode.ROOM
+                                    showPetsModal = true
+                                },
+                                testTag = "room_quick_pets",
+                            )
+                            RoomQuickChipButton(
+                                label = "窗户",
+                                emoji = "🪟",
+                                onClick = {
+                                    onPlayJellyClick()
+                                    showWindowModal = true
+                                },
+                                testTag = "room_quick_window",
                             )
                         }
                     }
+
+                    // Right: 360° Joystick (`移动遥杆`)
+                    RoomDirectionWheel(
+                        onDirectionChanged = { dir ->
+                            if (dir != Offset.Zero && windowMode != RoomWindowMode.ROOM) {
+                                windowMode = RoomWindowMode.ROOM
+                            }
+                            joystickDir = dir
+                        },
+                        modifier = Modifier.testTag("room_direction_wheel"),
+                    )
+                }
+
+                // ================= 5. BOTTOM QUICK BAR (Sketch: 3 boxes at bottom) =================
+                Row(
+                    modifier = Modifier.width(squareSideDp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Bottom quick bar
+                    RoomBottomActionBox(
+                        label = if (windowMode == RoomWindowMode.ROOM) "💻 电脑" else "🏠 回房间",
+                        highlighted = windowMode != RoomWindowMode.ROOM,
+                        accentColor = PixelConsolePalette.PixelBlue,
+                        onClick = {
+                            onPlayJellyClick()
+                            windowMode =
+                                if (windowMode == RoomWindowMode.ROOM) {
+                                    RoomWindowMode.COMPUTER_HOME
+                                } else {
+                                    RoomWindowMode.ROOM
+                                }
+                        },
+                        modifier = Modifier.weight(1f).testTag("room_bottom_computer_toggle"),
+                    )
+                    RoomBottomActionBox(
+                        label = "👗 衣柜",
+                        highlighted = false,
+                        accentColor = PixelConsolePalette.PixelRed,
+                        onClick = {
+                            onPlayJellyClick()
+                            onOpenWardrobe()
+                        },
+                        modifier = Modifier.weight(1f).testTag("room_bottom_wardrobe"),
+                    )
+                    RoomBottomActionBox(
+                        label = "🏆 展示柜",
+                        highlighted = false,
+                        accentColor = PixelConsolePalette.PixelYellow,
+                        onClick = {
+                            onPlayJellyClick()
+                            showDisplayModal = true
+                        },
+                        modifier = Modifier.weight(1f).testTag("room_bottom_display"),
+                    )
                 }
             }
         }
@@ -1327,7 +1703,7 @@ fun OcRoomScreen(
 }
 
 /**
- * 360-degree draggable directional wheel (`方向转盘`) below the room viewport.
+ * 360-degree draggable arcade joystick below the room viewport.
  */
 @Composable
 private fun RoomDirectionWheel(
@@ -1345,8 +1721,8 @@ private fun RoomDirectionWheel(
             modifier
                 .size(wheelDp)
                 .clip(CircleShape)
-                .background(CottageColors.CardWhite)
-                .border(1.5.dp, CottageColors.HairlineBorder, CircleShape)
+                .background(PixelConsolePalette.ConsoleMatte)
+                .border(2.dp, PixelConsolePalette.PixelBlue, CircleShape)
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { start ->
@@ -1389,29 +1765,118 @@ private fun RoomDirectionWheel(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val r = size.minDimension * 0.5f
             drawCircle(
-                color = Color(0xFFF1F4FA),
+                color = PixelConsolePalette.ScreenVoid,
                 radius = r * 0.72f,
             )
-            // Subtle cardinal ticks
-            val dotR = 2.5f
-            drawCircle(Color(0xFFCBD5E1), dotR, Offset(r, r * 0.22f))
-            drawCircle(Color(0xFFCBD5E1), dotR, Offset(r, size.height - r * 0.22f))
-            drawCircle(Color(0xFFCBD5E1), dotR, Offset(r * 0.22f, r))
-            drawCircle(Color(0xFFCBD5E1), dotR, Offset(size.width - r * 0.22f, r))
+            // Arcade Blue / Red / Yellow cardinal ticks
+            val dotR = 3.2f
+            drawCircle(PixelConsolePalette.PixelYellow, dotR, Offset(r, r * 0.22f))
+            drawCircle(PixelConsolePalette.PixelBlue, dotR, Offset(r, size.height - r * 0.22f))
+            drawCircle(PixelConsolePalette.PixelRed, dotR, Offset(r * 0.22f, r))
+            drawCircle(PixelConsolePalette.PixelYellow, dotR, Offset(size.width - r * 0.22f, r))
         }
 
         Box(
+            contentAlignment = Alignment.Center,
             modifier =
                 Modifier
                     .offset { IntOffset(knobOffsetPx.x.roundToInt(), knobOffsetPx.y.roundToInt()) }
-                    .size(42.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(
                         Brush.verticalGradient(
-                            listOf(CottageColors.AccentPink, Color(0xFFFF477E)),
+                            listOf(PixelConsolePalette.PixelRed, Color(0xFFB91C1C)),
                         ),
-                    ).border(2.dp, Color.White, CircleShape),
-        )
+                    ).border(2.dp, PixelConsolePalette.PixelYellow, CircleShape),
+        ) {
+            Text(
+                text = "移动",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Black,
+                color = PixelConsolePalette.InkWhite,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoomQuickChipButton(
+    label: String,
+    emoji: String,
+    onClick: () -> Unit,
+    testTag: String,
+) {
+    val accent =
+        when (testTag) {
+            "room_quick_snack" -> PixelConsolePalette.PixelYellow
+            "room_quick_sleep" -> PixelConsolePalette.PixelBlue
+            "room_quick_pets" -> PixelConsolePalette.PixelRed
+            else -> PixelConsolePalette.PixelBlue
+        }
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = PixelConsolePalette.PanelDark,
+        border = BorderStroke(1.5.dp, accent),
+        modifier =
+            Modifier
+                .defaultMinSize(minWidth = 56.dp, minHeight = 48.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .clickable(onClick = onClick)
+                .testTag(testTag),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(text = emoji, fontSize = 13.sp, maxLines = 1, softWrap = false)
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = PixelConsolePalette.InkWhite,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoomBottomActionBox(
+    label: String,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accentColor: Color = PixelConsolePalette.PixelYellow,
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (highlighted) PixelConsolePalette.PixelYellow else PixelConsolePalette.PanelDark,
+        border = BorderStroke(1.8.dp, if (highlighted) PixelConsolePalette.PixelYellow else accentColor),
+        modifier =
+            modifier
+                .defaultMinSize(minHeight = 48.dp)
+                .hardShadow(2.dp, 2.dp, PixelConsolePalette.PureBlack, 8.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+        ) {
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black,
+                color = if (highlighted) PixelConsolePalette.BodyBlack else PixelConsolePalette.InkWhite,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

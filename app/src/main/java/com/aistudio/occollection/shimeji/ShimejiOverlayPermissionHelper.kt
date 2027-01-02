@@ -25,7 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aistudio.occollection.core.jelly.JellyButton
-import com.aistudio.occollection.core.jelly.JellyPalette
+import com.aistudio.occollection.core.juice.PixelConsolePalette
 import com.aistudio.occollection.core.model.CustomShimejiIdleAction
 import com.aistudio.occollection.core.model.OcOutfitConfig
 import com.aistudio.occollection.core.model.ShimejiSettings
@@ -77,9 +77,9 @@ fun rememberDesktopOverlayController(
             }
             onPermissionResultMessage(
                 if (granted) {
-                    "已授权实时频谱分析！歌唱桌宠现将精确识别音乐 AEIOU 口型"
+                    "已授权音频频谱与麦克风！唱歌与说话对口型现已生效"
                 } else {
-                    "已保持免权限音乐节拍同步模式，播放音乐时桌宠也会对口型唱歌"
+                    "未授予麦克风/频谱权限，已保持免权限音乐节拍同步模式"
                 },
             )
         }
@@ -147,24 +147,25 @@ fun rememberDesktopOverlayController(
     if (showExplainDialog) {
         AlertDialog(
             onDismissRequest = { showExplainDialog = false },
-            containerColor = JellyPalette.CardWhite,
+            containerColor = PixelConsolePalette.ConsoleMatte,
             title = {
                 Text(
                     text = "开启桌面悬浮桌宠权限",
                     fontWeight = FontWeight.ExtraBold,
-                    color = JellyPalette.InkDeep,
+                    color = PixelConsolePalette.InkWhite,
                 )
             },
             text = {
                 Text(
-                    text = "允许「显示在其他应用上层」后，Shimeji 桌宠与音乐对口型歌唱小桌宠可以同时召唤到手机桌面陪伴你！不用时可在通知栏或设置中一键收起。",
-                    color = JellyPalette.InkSoft,
+                    text = "允许「显示在其他应用上层」后，Shimeji 桌宠与音乐/麦克风对口型歌唱小桌宠可以同时召唤到手机桌面陪伴你！不用时可在通知栏或设置中一键收起。",
+                    color = PixelConsolePalette.InkMuted,
                 )
             },
             confirmButton = {
                 JellyButton(
                     text = "去授权开启",
-                    backgroundColor = JellyPalette.CoralButton,
+                    backgroundColor = PixelConsolePalette.PixelYellow,
+                    contentColor = PixelConsolePalette.BodyBlack,
                     onClick = {
                         showExplainDialog = false
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission(context)) {
@@ -182,7 +183,7 @@ fun rememberDesktopOverlayController(
             },
             dismissButton = {
                 TextButton(onClick = { showExplainDialog = false }) {
-                    Text("暂不开启", color = JellyPalette.InkSoft)
+                    Text("暂不开启", color = PixelConsolePalette.PixelBlue)
                 }
             },
         )

@@ -5,6 +5,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,8 +34,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,27 +52,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.occollection.core.assets.AssetImportOutcome
 import com.aistudio.occollection.core.assets.AssetPipeline
+import com.aistudio.occollection.core.juice.PixelConsolePalette
+import com.aistudio.occollection.core.juice.PixelTriColorBar
+import com.aistudio.occollection.core.juice.pixelConsoleBackground
 import com.aistudio.occollection.core.registry.GameRegistry
 import com.aistudio.occollection.shimeji.ShimejiRoleIds
 import com.aistudio.occollection.shimeji.SingingPetSpriteRepository
 import com.aistudio.occollection.shimeji.VowelShape
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextOverflow
 
 private data class SingingPartSlotSpec(
     val key: String,
@@ -89,8 +94,8 @@ private val SINGING_PART_SLOTS =
 
 /**
  * Singing Pet Parts & Live Preview Editor:
- * - Upper half: live animated preview with Vowel selector (闭嘴/A/E/I/O/U), blink test, Q-bounce slider.
- * - Lower half: clearly labeled part upload slots with instant refresh.
+ * Matte Black + Blue/Red/Yellow Pixel Console frame with brightened CRT preview stage
+ * so black-haired/black-suit sprites & mouth parts stay clearly visible.
  */
 @Composable
 fun SingingPetPartEditorScreen(
@@ -156,14 +161,15 @@ fun SingingPetPartEditorScreen(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(Color(0xFFF7F8FC))
+                .pixelConsoleBackground(PixelConsolePalette.BodyBlack)
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
             modifier = Modifier.fillMaxSize().widthIn(max = 560.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Top bar + role selector
             Row(
@@ -182,27 +188,40 @@ fun SingingPetPartEditorScreen(
                         },
                         modifier = Modifier.testTag("singing_editor_back_btn"),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Color(0xFF1E2433))
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "返回",
+                            tint = PixelConsolePalette.InkWhite,
+                        )
                     }
-                    Text(
-                        text = "唱歌桌宠素材",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1E2433),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+                    Column {
+                        Text(
+                            text = "唱歌桌宠素材",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Black,
+                            color = PixelConsolePalette.InkWhite,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Text(
+                            text = "LIP-SYNC SPRITE DECK",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PixelConsolePalette.PixelBlue,
+                        )
+                    }
                 }
 
                 Box {
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Color(0xFFE5E9F2)),
+                        shape = RoundedCornerShape(8.dp),
+                        color = PixelConsolePalette.PanelDark,
+                        border = BorderStroke(1.5.dp, PixelConsolePalette.PixelBlue),
                         modifier =
                             Modifier
                                 .defaultMinSize(minHeight = 48.dp)
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable { roleDropdownOpen = true },
                     ) {
                         Row(
@@ -210,14 +229,23 @@ fun SingingPetPartEditorScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(roleName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E2433))
-                            Icon(Icons.Filled.ArrowDropDown, contentDescription = "切换角色", tint = Color(0xFF1E2433), modifier = Modifier.size(18.dp))
+                            Text(roleName, fontSize = 12.sp, fontWeight = FontWeight.Black, color = PixelConsolePalette.InkWhite)
+                            Icon(
+                                Icons.Filled.ArrowDropDown,
+                                contentDescription = "切换角色",
+                                tint = PixelConsolePalette.PixelYellow,
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
-                    DropdownMenu(expanded = roleDropdownOpen, onDismissRequest = { roleDropdownOpen = false }) {
+                    DropdownMenu(
+                        expanded = roleDropdownOpen,
+                        onDismissRequest = { roleDropdownOpen = false },
+                        modifier = Modifier.background(PixelConsolePalette.ConsoleMatte),
+                    ) {
                         availableRoles.forEach { (id, name) ->
                             DropdownMenuItem(
-                                text = { Text(name) },
+                                text = { Text(name, color = PixelConsolePalette.InkWhite, fontWeight = FontWeight.Bold) },
                                 onClick = {
                                     onPlayJellyClick()
                                     selectedRoleId = id
@@ -231,110 +259,152 @@ fun SingingPetPartEditorScreen(
 
             // Upper live preview + controls
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E9F2)),
+                shape = RoundedCornerShape(12.dp),
+                color = PixelConsolePalette.ConsoleMatte,
+                border = BorderStroke(2.dp, PixelConsolePalette.PixelBlue),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    val hasOwnSprite =
-                        remember(selectedRoleId, assetRefreshTick) {
-                            SingingPetSpriteRepository.hasSpriteAsset(context, selectedRoleId)
-                        }
-                    Canvas(modifier = Modifier.size(144.dp)) {
-                        drawIntoCanvas { canvas ->
-                            val drawn =
-                                SingingPetSpriteRepository.draw(
-                                    context = context,
-                                    canvas = canvas.nativeCanvas,
-                                    width = size.width,
-                                    height = size.height,
-                                    roleId = selectedRoleId,
-                                    vowel = previewVowel,
-                                    isBlinking = isBlinking,
-                                    swayPhase = swayPhase,
-                                    singIntensity = if (previewVowel == VowelShape.CLOSED) 0f else 0.78f,
-                                    facingRight = true,
-                                    showMusicNotes = previewVowel != VowelShape.CLOSED,
-                                    bounceStrength = bounceStrength,
-                                    earStyleId = earStyleId,
-                                )
-                            if (!drawn && selectedRoleId != ShimejiRoleIds.ROLE_A) {
-                                SingingPetSpriteRepository.draw(
-                                    context = context,
-                                    canvas = canvas.nativeCanvas,
-                                    width = size.width,
-                                    height = size.height,
-                                    roleId = ShimejiRoleIds.ROLE_A,
-                                    vowel = previewVowel,
-                                    isBlinking = isBlinking,
-                                    swayPhase = swayPhase,
-                                    singIntensity = if (previewVowel == VowelShape.CLOSED) 0f else 0.78f,
-                                    facingRight = true,
-                                    showMusicNotes = false,
-                                    bounceStrength = bounceStrength,
-                                    earStyleId = earStyleId,
-                                )
-                            }
-                        }
-                    }
-                    if (!hasOwnSprite) {
-                        Text(
-                            text = "尚未上传「$roleName」基础立绘，请点击下方第一项上传",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFFB45309),
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    PixelTriColorBar(heightDp = 3.dp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        VowelShape.entries.forEach { v ->
-                            val active = previewVowel == v
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (active) Color(0xFF1E2433) else Color(0xFFF1F4FA),
-                                modifier =
-                                    Modifier
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .clickable {
-                                            onPlayJellyClick()
-                                            previewVowel = v
-                                        },
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                    Text(
-                                        text = if (v == VowelShape.CLOSED) "闭嘴" else v.name,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (active) Color.White else Color(0xFF647087),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
+                        val hasOwnSprite =
+                            remember(selectedRoleId, assetRefreshTick) {
+                                SingingPetSpriteRepository.hasSpriteAsset(context, selectedRoleId)
+                            }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF232C44),
+                            border = BorderStroke(1.5.dp, PixelConsolePalette.HairlineDark),
+                            modifier = Modifier.size(156.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Canvas(modifier = Modifier.size(144.dp)) {
+                                    drawIntoCanvas { canvas ->
+                                        val drawn =
+                                            SingingPetSpriteRepository.draw(
+                                                context = context,
+                                                canvas = canvas.nativeCanvas,
+                                                width = size.width,
+                                                height = size.height,
+                                                roleId = selectedRoleId,
+                                                vowel = previewVowel,
+                                                isBlinking = isBlinking,
+                                                swayPhase = swayPhase,
+                                                singIntensity = if (previewVowel == VowelShape.CLOSED) 0f else 0.78f,
+                                                facingRight = true,
+                                                showMusicNotes = previewVowel != VowelShape.CLOSED,
+                                                bounceStrength = bounceStrength,
+                                                earStyleId = earStyleId,
+                                            )
+                                        if (!drawn && selectedRoleId != ShimejiRoleIds.ROLE_A) {
+                                            SingingPetSpriteRepository.draw(
+                                                context = context,
+                                                canvas = canvas.nativeCanvas,
+                                                width = size.width,
+                                                height = size.height,
+                                                roleId = ShimejiRoleIds.ROLE_A,
+                                                vowel = previewVowel,
+                                                isBlinking = isBlinking,
+                                                swayPhase = swayPhase,
+                                                singIntensity = if (previewVowel == VowelShape.CLOSED) 0f else 0.78f,
+                                                facingRight = true,
+                                                showMusicNotes = false,
+                                                bounceStrength = bounceStrength,
+                                                earStyleId = earStyleId,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("闭眼测试", fontSize = 12.sp, color = Color(0xFF647087))
-                            Switch(checked = forceBlinkPreview, onCheckedChange = { forceBlinkPreview = it })
+                        if (!hasOwnSprite) {
+                            Text(
+                                text = "尚未上传「$roleName」基础立绘，请点击下方第一项上传",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PixelConsolePalette.PixelYellow,
+                            )
                         }
-                        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text("Q 弹幅度 ${(bounceStrength * 100).roundToInt()}%", fontSize = 11.sp, color = Color(0xFF647087))
-                            Slider(value = bounceStrength, onValueChange = { bounceStrength = it }, valueRange = 0f..1f)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            VowelShape.entries.forEach { v ->
+                                val active = previewVowel == v
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (active) PixelConsolePalette.PixelYellow else PixelConsolePalette.PanelDark,
+                                    border =
+                                        BorderStroke(
+                                            1.2.dp,
+                                            if (active) PixelConsolePalette.PixelYellow else PixelConsolePalette.HairlineDark,
+                                        ),
+                                    modifier =
+                                        Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                onPlayJellyClick()
+                                                previewVowel = v
+                                            },
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                        Text(
+                                            text = if (v == VowelShape.CLOSED) "闭嘴" else v.name,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = if (active) PixelConsolePalette.BodyBlack else PixelConsolePalette.InkMuted,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("闭眼测试", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PixelConsolePalette.InkWhite)
+                                Switch(
+                                    checked = forceBlinkPreview,
+                                    onCheckedChange = { forceBlinkPreview = it },
+                                    colors =
+                                        SwitchDefaults.colors(
+                                            checkedThumbColor = PixelConsolePalette.BodyBlack,
+                                            checkedTrackColor = PixelConsolePalette.PixelBlue,
+                                            uncheckedThumbColor = PixelConsolePalette.InkMuted,
+                                            uncheckedTrackColor = PixelConsolePalette.PanelDark,
+                                        ),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text(
+                                    "Q 弹幅度 ${(bounceStrength * 100).roundToInt()}%",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PixelConsolePalette.InkMuted,
+                                )
+                                Slider(
+                                    value = bounceStrength,
+                                    onValueChange = { bounceStrength = it },
+                                    valueRange = 0f..1f,
+                                    colors =
+                                        SliderDefaults.colors(
+                                            thumbColor = PixelConsolePalette.PixelYellow,
+                                            activeTrackColor = PixelConsolePalette.PixelBlue,
+                                            inactiveTrackColor = PixelConsolePalette.HairlineDark,
+                                        ),
+                                )
+                            }
                         }
                     }
                 }
@@ -342,9 +412,9 @@ fun SingingPetPartEditorScreen(
 
             // Spec note banner for canvas size & custom ear layer
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFEEF4FF),
-                border = BorderStroke(1.dp, Color(0xFFD6E4FF)),
+                shape = RoundedCornerShape(10.dp),
+                color = PixelConsolePalette.PanelElevated,
+                border = BorderStroke(1.5.dp, PixelConsolePalette.PixelRed),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -354,13 +424,13 @@ fun SingingPetPartEditorScreen(
                     Text(
                         text = "画布规格：全部 8 个部件统一为 256×256 透明底 PNG，位置对齐画布。",
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF1E2433),
+                        fontWeight = FontWeight.Bold,
+                        color = PixelConsolePalette.InkWhite,
                     )
                     Text(
-                        text = "「兽耳与头饰层」为可选自定义兽耳/头饰部件，上传后会覆盖房间默认兽耳并随呼吸微动。",
+                        text = "「兽耳与头饰层」处于最顶层，不会被眨眼帧遮挡，上传后可覆盖房间默认兽耳并随呼吸微动。",
                         fontSize = 11.sp,
-                        color = Color(0xFF475569),
+                        color = PixelConsolePalette.InkMuted,
                     )
                 }
             }
@@ -386,9 +456,13 @@ fun SingingPetPartEditorScreen(
                             else -> "未上传"
                         }
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Color(0xFFE5E9F2)),
+                        shape = RoundedCornerShape(10.dp),
+                        color = PixelConsolePalette.PanelDark,
+                        border =
+                            BorderStroke(
+                                1.5.dp,
+                                if (hasCustom) PixelConsolePalette.PixelYellow else PixelConsolePalette.HairlineDark,
+                            ),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -402,9 +476,9 @@ fun SingingPetPartEditorScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFFF1F4FA),
-                                    border = BorderStroke(1.dp, Color(0xFFE5E9F2)),
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFF28324B),
+                                    border = BorderStroke(1.2.dp, PixelConsolePalette.HairlineDark),
                                     modifier = Modifier.size(48.dp),
                                 ) {
                                     if (previewBmp != null) {
@@ -419,8 +493,8 @@ fun SingingPetPartEditorScreen(
                                             Text(
                                                 text = "空",
                                                 fontSize = 11.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = Color(0xFF94A3B8),
+                                                fontWeight = FontWeight.Bold,
+                                                color = PixelConsolePalette.InkMuted,
                                             )
                                         }
                                     }
@@ -429,20 +503,20 @@ fun SingingPetPartEditorScreen(
                                     Text(
                                         text = slot.label,
                                         fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1E2433),
+                                        fontWeight = FontWeight.Black,
+                                        color = PixelConsolePalette.InkWhite,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = statusLabel,
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
+                                        fontWeight = FontWeight.Bold,
                                         color =
                                             when {
-                                                hasCustom -> Color(0xFF10B981)
-                                                previewBmp != null -> Color(0xFF475569)
-                                                else -> Color(0xFF94A3B8)
+                                                hasCustom -> PixelConsolePalette.PixelGreen
+                                                previewBmp != null -> PixelConsolePalette.PixelBlue
+                                                else -> PixelConsolePalette.InkMuted
                                             },
                                     )
                                 }
@@ -459,7 +533,7 @@ fun SingingPetPartEditorScreen(
                                             }
                                         },
                                     ) {
-                                        Icon(Icons.Filled.Restore, contentDescription = "恢复默认", tint = Color(0xFF647087))
+                                        Icon(Icons.Filled.Restore, contentDescription = "恢复默认", tint = PixelConsolePalette.InkMuted)
                                     }
                                 }
                                 IconButton(
@@ -470,7 +544,7 @@ fun SingingPetPartEditorScreen(
                                     },
                                     modifier = Modifier.testTag("singing_part_upload_${slot.key}"),
                                 ) {
-                                    Icon(Icons.Filled.UploadFile, contentDescription = "上传", tint = Color(0xFF1E2433))
+                                    Icon(Icons.Filled.UploadFile, contentDescription = "上传", tint = PixelConsolePalette.PixelYellow)
                                 }
                             }
                         }

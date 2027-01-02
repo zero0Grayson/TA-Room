@@ -151,7 +151,11 @@ object SingingPetSpriteRepository {
 
     fun hasCustomPart(context: Context, roleId: String, partKey: String): Boolean {
         val f = java.io.File(context.applicationContext.filesDir, "oc_assets/singing_parts/$roleId/$partKey.png")
-        return f.isFile
+        if (f.isFile) return true
+        val assetPath = "art_upload/singing_pet/$roleId/$partKey.png"
+        return runCatching {
+            context.applicationContext.assets.open(assetPath).use { true }
+        }.getOrDefault(false)
     }
 
     fun reloadRole(roleId: String) {
@@ -175,52 +179,86 @@ object SingingPetSpriteRepository {
             if (!cached.isRecycled) return cached
         }
         val file = java.io.File(context.applicationContext.filesDir, "oc_assets/singing_parts/$roleId/$partKey.png")
-        if (!file.isFile) {
-            customPartCache[cacheKey] = missingSentinel
-            return null
-        }
-        val decoded =
-            runCatching {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(file.absolutePath, bounds)
-                var sample = 1
-                while ((bounds.outWidth / sample) > 512 || (bounds.outHeight / sample) > 512) {
-                    sample *= 2
-                }
-                val opts =
-                    BitmapFactory.Options().apply {
-                        inPreferredConfig = Bitmap.Config.ARGB_8888
-                        inSampleSize = sample
+        if (file.isFile) {
+            val decoded =
+                runCatching {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                    var sample = 1
+                    while ((bounds.outWidth / sample) > 512 || (bounds.outHeight / sample) > 512) {
+                        sample *= 2
                     }
-                BitmapFactory.decodeFile(file.absolutePath, opts)
+                    val opts =
+                        BitmapFactory.Options().apply {
+                            inPreferredConfig = Bitmap.Config.ARGB_8888
+                            inSampleSize = sample
+                        }
+                    BitmapFactory.decodeFile(file.absolutePath, opts)
+                }.getOrNull()
+            if (decoded != null) {
+                customPartCache[cacheKey] = decoded
+                return decoded
+            }
+        }
+        val assetPath = "art_upload/singing_pet/$roleId/$partKey.png"
+        val assetDecoded =
+            runCatching {
+                context.applicationContext.assets.open(assetPath).use { stream ->
+                    val opts =
+                        BitmapFactory.Options().apply {
+                            inPreferredConfig = Bitmap.Config.ARGB_8888
+                            inScaled = false
+                        }
+                    BitmapFactory.decodeStream(stream, null, opts)
+                }
             }.getOrNull()
-        customPartCache[cacheKey] = decoded ?: missingSentinel
-        return decoded
+        customPartCache[cacheKey] = assetDecoded ?: missingSentinel
+        return assetDecoded
     }
 
     fun getBaseBitmap(context: Context, roleId: String): Bitmap? {
-        val custom = getCustomPartBitmap(context, roleId, "base")
-        if (custom != null && !custom.isRecycled) return custom
         bitmapCache[roleId]?.let { cached ->
             if (!cached.isRecycled) return cached
         }
         val appCtx = context.applicationContext
+        val customFile = java.io.File(appCtx.filesDir, "oc_assets/singing_parts/$roleId/base.png")
         val path = SingingPetSpriteCatalog.assetPathFor(roleId)
         return synchronized(bitmapCache) {
             bitmapCache[roleId]?.let { cached ->
                 if (!cached.isRecycled) return@synchronized cached
             }
-            val decoded =
-                runCatching {
-                    appCtx.assets.open(path).use { stream: InputStream ->
-                        val opts =
+            val customDecoded =
+                if (customFile.isFile) {
+                    runCatching {
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(customFile.absolutePath, bounds)
+                        var sample = 1
+                        while ((bounds.outWidth / sample) > 512 || (bounds.outHeight / sample) > 512) {
+                            sample *= 2
+                        }
+                        BitmapFactory.decodeFile(
+                            customFile.absolutePath,
                             BitmapFactory.Options().apply {
                                 inPreferredConfig = Bitmap.Config.ARGB_8888
-                                inScaled = false
-                            }
-                        BitmapFactory.decodeStream(stream, null, opts)
-                    }
-                }.getOrNull()
+                                inSampleSize = sample
+                            },
+                        )
+                    }.getOrNull()
+                } else {
+                    null
+                }
+            val decoded =
+                customDecoded
+                    ?: runCatching {
+                        appCtx.assets.open(path).use { stream: InputStream ->
+                            val opts =
+                                BitmapFactory.Options().apply {
+                                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                                    inScaled = false
+                                }
+                            BitmapFactory.decodeStream(stream, null, opts)
+                        }
+                    }.getOrNull()
             if (decoded != null) {
                 bitmapCache[roleId] = decoded
             }
@@ -339,23 +377,6 @@ object SingingPetSpriteRepository {
         tmpRect.set(ox, oy, ox + minDim, oy + minDim)
         canvas.drawBitmap(bmp, null, tmpRect, drawPaint)
 
-        val customEars = getCustomPartBitmap(context, roleId, "accessory_ears")
-        if (customEars != null && !customEars.isRecycled) {
-            val earBounce = sin((swayPhase * 1.3f + 0.5f).toDouble()).toFloat() * minDim * 0.018f * (0.4f + bounce * 0.6f)
-            tmpRect.set(ox, oy + earBounce, ox + minDim, oy + minDim + earBounce)
-            canvas.drawBitmap(customEars, null, tmpRect, drawPaint)
-        } else if (earStyleId != "ears_none") {
-            drawBouncyBeastEars(
-                canvas = canvas,
-                ox = ox,
-                oy = oy,
-                scale = scale,
-                earStyleId = earStyleId,
-                earWiggle = sin((swayPhase * 1.6f).toDouble()).toFloat() * (4f + 5f * bounce),
-                outlineColor = cal.outlineColor,
-            )
-        }
-
         // Overlay natural blink closed-eye curves (custom blink.png if user uploaded, else calibrated vector)
         if (isBlinking) {
             val customBlink = getCustomPartBitmap(context, roleId, "blink")
@@ -403,6 +424,24 @@ object SingingPetSpriteRepository {
                     tongueColor = cal.tongueColor,
                 )
             }
+        }
+
+        // Topmost layer: Custom or built-in beast ears (always above base, blink, and mouth)
+        val customEars = getCustomPartBitmap(context, roleId, "accessory_ears")
+        if (customEars != null && !customEars.isRecycled) {
+            val earBounce = sin((swayPhase * 1.3f + 0.5f).toDouble()).toFloat() * minDim * 0.018f * (0.4f + bounce * 0.6f)
+            tmpRect.set(ox, oy + earBounce, ox + minDim, oy + minDim + earBounce)
+            canvas.drawBitmap(customEars, null, tmpRect, drawPaint)
+        } else if (earStyleId != "ears_none") {
+            drawBouncyBeastEars(
+                canvas = canvas,
+                ox = ox,
+                oy = oy,
+                scale = scale,
+                earStyleId = earStyleId,
+                earWiggle = sin((swayPhase * 1.6f).toDouble()).toFloat() * (4f + 5f * bounce),
+                outlineColor = cal.outlineColor,
+            )
         }
 
         // Already rendered above with custom part fallback!

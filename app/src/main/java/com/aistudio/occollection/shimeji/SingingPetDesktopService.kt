@@ -81,7 +81,9 @@ class SingingPetDesktopService : Service() {
         }
 
         val defSizeDp = intent?.getFloatExtra(EXTRA_SIZE_DP, 88f) ?: 88f
-        val defSync = intent?.getBooleanExtra(EXTRA_SYNC_MUSIC, true) ?: true
+        val defMic = intent?.getBooleanExtra(EXTRA_USE_MIC_LIP_SYNC, false) ?: false
+        val rawDefSync = intent?.getBooleanExtra(EXTRA_SYNC_MUSIC, true) ?: true
+        val defSync = if (defMic) false else rawDefSync
         val defWander = intent?.getBooleanExtra(EXTRA_AUTO_WANDER, false) ?: false
         val defSens = intent?.getFloatExtra(EXTRA_SENSITIVITY, 1.0f) ?: 1.0f
         val defOpacity = (intent?.getFloatExtra(EXTRA_OPACITY, 1.0f) ?: 1.0f).coerceIn(0.15f, 1.0f)
@@ -89,6 +91,7 @@ class SingingPetDesktopService : Service() {
             decodePerRoleJson(
                 raw = intent?.getStringExtra(EXTRA_PER_ROLE_JSON),
                 defSync = defSync,
+                defMic = defMic,
                 defWander = defWander,
                 defSize = defSizeDp,
                 defOpacity = defOpacity,
@@ -114,6 +117,7 @@ class SingingPetDesktopService : Service() {
                 enabled = true,
                 sizeDp = defSizeDp,
                 syncWithMusic = defSync,
+                useMicLipSync = defMic,
                 autoWander = defWander,
                 sensitivity = defSens,
                 opacity = defOpacity,
@@ -150,8 +154,14 @@ class SingingPetDesktopService : Service() {
             hubAcquired = true
         }
         val needsLipSync = settings.anyRoleNeedsLipSync(desiredRoles)
-        SharedLipSyncHub.setCaptureEnabled(needsLipSync)
-        if (needsLipSync) SharedLipSyncHub.tryAttachVisualizer()
+        val needsMic = settings.anyRoleNeedsMic(desiredRoles)
+        if (needsMic && MicrophoneLipSyncEngine.hasRecordPermission(applicationContext)) {
+            MicrophoneLipSyncEngine.start(applicationContext)
+        } else {
+            MicrophoneLipSyncEngine.stop()
+        }
+        SharedLipSyncHub.setCaptureEnabled(needsLipSync && !needsMic)
+        if (needsLipSync && !needsMic) SharedLipSyncHub.tryAttachVisualizer()
 
         startForeground(NOTIFICATION_ID, buildNotification(settings.touchPassthrough, desiredRoles.size))
         attachOrUpdateOverlays(settings, appearance, desiredRoles)
@@ -160,21 +170,43 @@ class SingingPetDesktopService : Service() {
 
     private fun applyMenuSettings(next: SingingPetSettings) {
         val enabledPassthrough = !currentSettings.touchPassthrough && next.touchPassthrough
-        currentSettings = next
-        val desiredRoles = enabledSingingRolesFrom(next)
+        var resolved = next
+        val desiredRoles = enabledSingingRolesFrom(resolved)
         if (desiredRoles.isEmpty()) {
-            serviceScope.launch { repository.updateSingingPetSettings { next.copy(enabled = false) } }
+            MicrophoneLipSyncEngine.stop()
+            serviceScope.launch { repository.updateSingingPetSettings { resolved.copy(enabled = false) } }
             stopSelf()
             return
         }
-        attachOrUpdateOverlays(next, currentAppearance, desiredRoles)
+
+        val wantsMic = resolved.anyRoleNeedsMic(desiredRoles)
+        if (wantsMic) {
+            if (!MicrophoneLipSyncEngine.hasRecordPermission(applicationContext)) {
+                Toast.makeText(this, "请先在 App 房间或设置中开启一次麦克风权限", Toast.LENGTH_SHORT).show()
+                resolved =
+                    desiredRoles.fold(resolved) { acc, rid ->
+                        acc.updateRole(rid) { it.copy(useMicLipSync = false) }
+                    }
+                MicrophoneLipSyncEngine.stop()
+            } else {
+                val started = MicrophoneLipSyncEngine.start(applicationContext)
+                if (!started) {
+                    Toast.makeText(this, "麦克风暂时被占用，请稍后再试", Toast.LENGTH_SHORT).show()
+                }
+            }
+        } else {
+            MicrophoneLipSyncEngine.stop()
+        }
+
+        currentSettings = resolved
+        attachOrUpdateOverlays(resolved, currentAppearance, desiredRoles)
         val mgr = getSystemService(NotificationManager::class.java)
-        mgr?.notify(NOTIFICATION_ID, buildNotification(next.touchPassthrough, desiredRoles.size))
+        mgr?.notify(NOTIFICATION_ID, buildNotification(resolved.touchPassthrough, desiredRoles.size))
         if (enabledPassthrough) {
             Toast.makeText(this, "已开启点击穿透，可从通知栏或 App 内关闭", Toast.LENGTH_SHORT).show()
         }
         serviceScope.launch {
-            repository.updateSingingPetSettings { next }
+            repository.updateSingingPetSettings { resolved }
         }
     }
 
@@ -298,8 +330,8 @@ class SingingPetDesktopService : Service() {
                 baseFlags
             }
 
-        // Pause/resume Visualizer capture based on whether any active role enables lip-sync
-        val needsLipSync = settings.anyRoleNeedsLipSync(desiredRoles)
+        // Pause/resume Visualizer capture based on whether any active role enables music lip-sync (without mic)
+        val needsLipSync = desiredRoles.any { val rc = settings.configFor(it); rc.syncWithMusic && !rc.useMicLipSync }
         SharedLipSyncHub.setCaptureEnabled(needsLipSync)
         if (needsLipSync) SharedLipSyncHub.tryAttachVisualizer()
 
@@ -406,6 +438,7 @@ class SingingPetDesktopService : Service() {
     override fun onDestroy() {
         dismissMiniMenu()
         roleViews.keys.toList().forEach { removeRole(it) }
+        MicrophoneLipSyncEngine.stop()
         if (hubAcquired) {
             SharedLipSyncHub.release()
             hubAcquired = false
@@ -479,6 +512,7 @@ class SingingPetDesktopService : Service() {
 
         const val EXTRA_SIZE_DP = "size_dp"
         const val EXTRA_SYNC_MUSIC = "sync_music"
+        const val EXTRA_USE_MIC_LIP_SYNC = "use_mic_lip_sync"
         const val EXTRA_AUTO_WANDER = "auto_wander"
         const val EXTRA_SENSITIVITY = "sensitivity"
         const val EXTRA_OPACITY = "opacity"
@@ -505,6 +539,7 @@ class SingingPetDesktopService : Service() {
                     rid,
                     JSONObject().apply {
                         put("syncWithMusic", cfg.syncWithMusic)
+                        put("useMicLipSync", cfg.useMicLipSync)
                         put("autoWander", cfg.autoWander)
                         put("bounceStrength", cfg.bounceStrength.toDouble())
                         put("sizeDp", cfg.sizeDp.toDouble())
@@ -519,6 +554,7 @@ class SingingPetDesktopService : Service() {
         private fun decodePerRoleJson(
             raw: String?,
             defSync: Boolean,
+            defMic: Boolean,
             defWander: Boolean,
             defSize: Float,
             defOpacity: Float,
@@ -530,9 +566,12 @@ class SingingPetDesktopService : Service() {
                 val out = HashMap<String, SingingPetRoleConfig>()
                 root.keys().forEach { rid ->
                     val obj = root.optJSONObject(rid) ?: return@forEach
+                    val useMic = obj.optBoolean("useMicLipSync", defMic)
+                    val syncMusic = if (useMic) false else obj.optBoolean("syncWithMusic", defSync)
                     out[rid] =
                         SingingPetRoleConfig(
-                            syncWithMusic = obj.optBoolean("syncWithMusic", defSync),
+                            syncWithMusic = syncMusic,
+                            useMicLipSync = useMic,
                             autoWander = obj.optBoolean("autoWander", defWander),
                             bounceStrength = obj.optDouble("bounceStrength", 0.5).toFloat().coerceIn(0f, 1.0f),
                             sizeDp = obj.optDouble("sizeDp", defSize.toDouble()).toFloat().coerceIn(52f, 180f),
@@ -560,6 +599,7 @@ class SingingPetDesktopService : Service() {
                 Intent(context, SingingPetDesktopService::class.java).apply {
                     putExtra(EXTRA_SIZE_DP, settings.sizeDp)
                     putExtra(EXTRA_SYNC_MUSIC, settings.syncWithMusic)
+                    putExtra(EXTRA_USE_MIC_LIP_SYNC, settings.useMicLipSync)
                     putExtra(EXTRA_AUTO_WANDER, settings.autoWander)
                     putExtra(EXTRA_SENSITIVITY, settings.sensitivity)
                     putExtra(EXTRA_OPACITY, settings.opacity)
@@ -676,6 +716,7 @@ private class SingingPetFloatingView(
                         timeSec = sim.timeSec,
                         sensitivity = roleConfig.sensitivity,
                         syncWithMusic = roleConfig.syncWithMusic,
+                        useMicLipSync = roleConfig.useMicLipSync,
                     )
 
                 sim =
@@ -715,7 +756,7 @@ private class SingingPetFloatingView(
                 val delayMs =
                     when {
                         sim.isDragged -> 16L
-                        sample.musicDetected || roleConfig.autoWander -> 33L
+                        sample.musicDetected || roleConfig.useMicLipSync || roleConfig.autoWander -> 33L
                         roleConfig.bounceStrength > 0.005f -> 64L
                         else -> 140L
                     }

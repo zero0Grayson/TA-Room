@@ -501,7 +501,8 @@ class CollectionRepository(
             val singingPet =
                 if (singingObj != null) {
                     val defSize = singingObj.optDouble("sizeDp", 88.0).toFloat()
-                    val defSync = singingObj.optBoolean("syncWithMusic", true)
+                    val defMic = singingObj.optBoolean("useMicLipSync", false)
+                    val defSync = if (defMic) false else singingObj.optBoolean("syncWithMusic", true)
                     val defWander = singingObj.optBoolean("autoWander", false)
                     val defSens = singingObj.optDouble("sensitivity", 1.0).toFloat()
                     val defOpacity = singingObj.optDouble("opacity", 1.0).toFloat().coerceIn(0.15f, 1.0f)
@@ -509,9 +510,12 @@ class CollectionRepository(
                     singingObj.optJSONObject("perRoleConfigs")?.let { perObj ->
                         perObj.keys().forEach { rid ->
                             val r = perObj.optJSONObject(rid) ?: return@forEach
+                            val rMic = r.optBoolean("useMicLipSync", defMic)
+                            val rSync = if (rMic) false else r.optBoolean("syncWithMusic", defSync)
                             roleMap[rid] =
                                 SingingPetRoleConfig(
-                                    syncWithMusic = r.optBoolean("syncWithMusic", defSync),
+                                    syncWithMusic = rSync,
+                                    useMicLipSync = rMic,
                                     autoWander = r.optBoolean("autoWander", defWander),
                                     bounceStrength = r.optDouble("bounceStrength", 0.5).toFloat().coerceIn(0f, 1.0f),
                                     sizeDp = r.optDouble("sizeDp", defSize.toDouble()).toFloat().coerceIn(52f, 180f),
@@ -524,6 +528,7 @@ class CollectionRepository(
                         enabled = singingObj.optBoolean("enabled", false),
                         sizeDp = defSize,
                         syncWithMusic = defSync,
+                        useMicLipSync = defMic,
                         autoWander = defWander,
                         sensitivity = defSens,
                         opacity = defOpacity,
@@ -647,6 +652,7 @@ class CollectionRepository(
                         activeTableSnackIds = tableSnacks.ifEmpty { listOf("snack_pudding", "snack_strawberry") },
                         customQuotesByRole = quotesMap,
                         roomSingingEnabled = roomObj.optBoolean("roomSingingEnabled", false),
+                        roomMicLipSyncEnabled = roomObj.optBoolean("roomMicLipSyncEnabled", false) && !roomObj.optBoolean("roomSingingEnabled", false),
                         earStyleId = roomObj.optString("earStyleId", "ears_none"),
                         roomMascotStyle = roomObj.optString("roomMascotStyle", "shimeji").ifBlank { "shimeji" },
                     )
@@ -866,6 +872,7 @@ class CollectionRepository(
                 put("enabled", state.singingPetSettings.enabled)
                 put("sizeDp", state.singingPetSettings.sizeDp.toDouble())
                 put("syncWithMusic", state.singingPetSettings.syncWithMusic)
+                put("useMicLipSync", state.singingPetSettings.useMicLipSync)
                 put("autoWander", state.singingPetSettings.autoWander)
                 put("sensitivity", state.singingPetSettings.sensitivity.toDouble())
                 put("opacity", state.singingPetSettings.opacity.toDouble())
@@ -880,6 +887,7 @@ class CollectionRepository(
                         rid,
                         JSONObject().apply {
                             put("syncWithMusic", rc.syncWithMusic)
+                            put("useMicLipSync", rc.useMicLipSync)
                             put("autoWander", rc.autoWander)
                             put("bounceStrength", rc.bounceStrength.toDouble())
                             put("sizeDp", rc.sizeDp.toDouble())
@@ -945,6 +953,7 @@ class CollectionRepository(
                 put("unlockedSnackIds", JSONArray(room.unlockedSnackIds.toList()))
                 put("activeTableSnackIds", JSONArray(room.activeTableSnackIds))
                 put("roomSingingEnabled", room.roomSingingEnabled)
+                put("roomMicLipSyncEnabled", room.roomMicLipSyncEnabled)
                 put("earStyleId", room.earStyleId)
                 put("roomMascotStyle", room.roomMascotStyle)
                 put(

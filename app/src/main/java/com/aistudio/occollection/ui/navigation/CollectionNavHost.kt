@@ -1,12 +1,15 @@
 package com.aistudio.occollection.ui.navigation
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -16,6 +19,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.aistudio.occollection.core.juice.PixelConsolePalette
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -203,8 +208,18 @@ fun CollectionNavHost(
 
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            containerColor = Color(0xFFF7F8FC),
+            snackbarHost = {
+                SnackbarHost(snackbarHostState) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(6.dp),
+                        containerColor = PixelConsolePalette.PanelElevated,
+                        contentColor = PixelConsolePalette.InkWhite,
+                        actionColor = PixelConsolePalette.PixelYellow,
+                    )
+                }
+            },
+            containerColor = PixelConsolePalette.BodyBlack,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
         ) { innerPadding ->
             val contentMod =

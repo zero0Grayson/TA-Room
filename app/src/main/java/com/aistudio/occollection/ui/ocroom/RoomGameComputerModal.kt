@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,13 +41,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.aistudio.occollection.core.juice.PixelConsolePalette
+import com.aistudio.occollection.core.juice.PixelTriColorBar
 import com.aistudio.occollection.core.model.GameCategory
 import com.aistudio.occollection.core.model.MinigameDefinition
 import com.aistudio.occollection.core.registry.GameRegistry
 
 /**
- * Clean 2x3 paginated game picker opened by tapping the desk computer inside the OC room.
- * Shows 6 games per page with ONLY icon + short title (no cluttered cards/lists) + bottom page bar.
+ * Clean 2x3 paginated game picker opened by tapping the desk computer inside the OC room:
+ * Styled in Matte Black + Blue/Red/Yellow Pixel Console aesthetic.
  */
 @Composable
 fun RoomGameComputerModal(
@@ -66,9 +69,9 @@ fun RoomGameComputerModal(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            shape = RoundedCornerShape(26.dp),
-            color = Color(0xFFF7F8FC),
-            border = BorderStroke(1.5.dp, Color(0xFFE2E8F0)),
+            shape = RoundedCornerShape(12.dp),
+            color = PixelConsolePalette.ConsoleMatte,
+            border = BorderStroke(2.dp, PixelConsolePalette.PixelBlue),
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -76,153 +79,181 @@ fun RoomGameComputerModal(
                     .widthIn(max = 460.dp)
                     .testTag("room_computer_game_modal"),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+            Column(modifier = Modifier.fillMaxWidth()) {
+                PixelTriColorBar(heightDp = 3.dp)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    // Header
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFFFFDC66)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Filled.SportsEsports,
-                                contentDescription = null,
-                                tint = Color(0xFF1E2433),
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                        Text(
-                            text = "房间电脑",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1E2433),
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-
-                    IconButton(
-                        onClick = {
-                            onPlayJellyClick()
-                            onDismiss()
-                        },
-                        modifier = Modifier.testTag("computer_modal_close_btn"),
-                    ) {
-                        Icon(Icons.Filled.Close, contentDescription = "关闭", tint = Color(0xFF647087))
-                    }
-                }
-
-                // 2 Columns x 3 Rows grid (6 items per page)
-                val rows = pageGames.chunked(2)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (rIdx in 0 until 3) {
-                        val rowItems = rows.getOrNull(rIdx).orEmpty()
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            for (cIdx in 0 until 2) {
-                                val game = rowItems.getOrNull(cIdx)
-                                if (game != null) {
-                                    ComputerGameTile(
-                                        game = game,
-                                        onClick = {
-                                            onPlayJellyClick()
-                                            onDismiss()
-                                            onSelectGame(game.id)
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                } else {
-                                    Spacer(modifier = Modifier.weight(1f).height(96.dp))
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(PixelConsolePalette.PixelYellow),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Filled.SportsEsports,
+                                    contentDescription = null,
+                                    tint = PixelConsolePalette.BodyBlack,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "房间电脑",
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = PixelConsolePalette.InkWhite,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                Text(
+                                    text = "ARCADE CARTRIDGES",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PixelConsolePalette.PixelBlue,
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = {
+                                onPlayJellyClick()
+                                onDismiss()
+                            },
+                            modifier = Modifier.testTag("computer_modal_close_btn"),
+                        ) {
+                            Icon(Icons.Filled.Close, contentDescription = "关闭", tint = PixelConsolePalette.InkMuted)
+                        }
+                    }
+
+                    // 2 Columns x 3 Rows grid (6 items per page)
+                    val rows = pageGames.chunked(2)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (rIdx in 0 until 3) {
+                            val rowItems = rows.getOrNull(rIdx).orEmpty()
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                for (cIdx in 0 until 2) {
+                                    val game = rowItems.getOrNull(cIdx)
+                                    if (game != null) {
+                                        val trimColor =
+                                            when ((rIdx * 2 + cIdx) % 3) {
+                                                0 -> PixelConsolePalette.PixelBlue
+                                                1 -> PixelConsolePalette.PixelRed
+                                                else -> PixelConsolePalette.PixelYellow
+                                            }
+                                        ComputerGameTile(
+                                            game = game,
+                                            borderColor = trimColor,
+                                            onClick = {
+                                                onPlayJellyClick()
+                                                onDismiss()
+                                                onSelectGame(game.id)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    } else {
+                                        Spacer(modifier = Modifier.weight(1f).height(96.dp))
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                // Bottom pagination bar: 上一页 / x / y / 下一页
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                        modifier =
-                            Modifier
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable(enabled = safePage > 0) {
-                                    onPlayJellyClick()
-                                    page = (safePage - 1).coerceAtLeast(0)
-                                },
+                    // Bottom pagination bar: 上一页 / x / y / 下一页
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = PixelConsolePalette.PanelElevated,
+                            border =
+                                BorderStroke(
+                                    1.2.dp,
+                                    if (safePage > 0) PixelConsolePalette.PixelBlue else PixelConsolePalette.HairlineDark,
+                                ),
+                            modifier =
+                                Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = safePage > 0) {
+                                        onPlayJellyClick()
+                                        page = (safePage - 1).coerceAtLeast(0)
+                                    },
                         ) {
-                            Text(
-                                text = "上一页",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (safePage > 0) Color(0xFF1E2433) else Color(0xFF94A3B8),
-                                maxLines = 1,
-                                softWrap = false,
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            ) {
+                                Text(
+                                    text = "上一页",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (safePage > 0) PixelConsolePalette.InkWhite else PixelConsolePalette.InkMuted,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
-                    }
 
-                    Text(
-                        text = "${safePage + 1} / $totalPages",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1E2433),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+                        Text(
+                            text = "${safePage + 1} / $totalPages",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black,
+                            color = PixelConsolePalette.PixelYellow,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
 
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                        modifier =
-                            Modifier
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable(enabled = safePage < totalPages - 1) {
-                                    onPlayJellyClick()
-                                    page = (safePage + 1).coerceAtMost(totalPages - 1)
-                                },
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = PixelConsolePalette.PanelElevated,
+                            border =
+                                BorderStroke(
+                                    1.2.dp,
+                                    if (safePage < totalPages - 1) PixelConsolePalette.PixelBlue else PixelConsolePalette.HairlineDark,
+                                ),
+                            modifier =
+                                Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = safePage < totalPages - 1) {
+                                        onPlayJellyClick()
+                                        page = (safePage + 1).coerceAtMost(totalPages - 1)
+                                    },
                         ) {
-                            Text(
-                                text = "下一页",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (safePage < totalPages - 1) Color(0xFF1E2433) else Color(0xFF94A3B8),
-                                maxLines = 1,
-                                softWrap = false,
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            ) {
+                                Text(
+                                    text = "下一页",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (safePage < totalPages - 1) PixelConsolePalette.InkWhite else PixelConsolePalette.InkMuted,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
@@ -234,17 +265,18 @@ fun RoomGameComputerModal(
 @Composable
 private fun ComputerGameTile(
     game: MinigameDefinition,
+    borderColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE5E9F2)),
+        shape = RoundedCornerShape(10.dp),
+        color = PixelConsolePalette.PanelDark,
+        border = BorderStroke(1.5.dp, borderColor.copy(alpha = 0.72f)),
         modifier =
             modifier
                 .height(96.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(10.dp))
                 .clickable(onClick = onClick)
                 .testTag("computer_game_${game.id}"),
     ) {
@@ -258,7 +290,7 @@ private fun ComputerGameTile(
                     Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(Color(game.accentColorHex).copy(alpha = 0.24f)),
+                        .background(Color(game.accentColorHex).copy(alpha = 0.28f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -270,8 +302,8 @@ private fun ComputerGameTile(
             Text(
                 text = game.title,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF1E2433),
+                fontWeight = FontWeight.Black,
+                color = PixelConsolePalette.InkWhite,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,

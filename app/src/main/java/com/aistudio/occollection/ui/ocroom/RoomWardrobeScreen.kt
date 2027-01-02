@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -45,10 +46,14 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.occollection.core.juice.PixelConsolePalette
+import com.aistudio.occollection.core.juice.PixelTriColorBar
+import com.aistudio.occollection.core.juice.pixelConsoleBackground
 import com.aistudio.occollection.core.model.OcRoomState
 import com.aistudio.occollection.core.model.RoomCatalogItem
 import com.aistudio.occollection.core.registry.GameRegistry
@@ -67,9 +72,7 @@ private enum class WardrobeSlotTab(val slotKey: String, val label: String) {
 
 /**
  * Full Dressing Room screen opened from the Room Wardrobe:
- * - Upper half: live Singing/Chibi character preview via SingingPetSpriteRepository (zero geometric fallback)
- *   with layered bouncy beast ears synced to breathing.
- * - Lower half: slot category tabs + equip/unlock cards using Star Tokens.
+ * Matte Black + Blue/Red/Yellow Pixel Console chassis with high-contrast CRT character preview stage.
  */
 @Composable
 fun RoomWardrobeScreen(
@@ -117,24 +120,25 @@ fun RoomWardrobeScreen(
 
     val backdropTint =
         when (room.wallpaperId) {
-            "wall_cream_sun" -> Color(0xFFFFF5E4)
-            "wall_sakura_tea", "wall_berry" -> Color(0xFFFFEDF2)
-            "wall_mint_garden", "wall_mint" -> Color(0xFFEAFAF3)
-            else -> Color(0xFFEEF2FF)
+            "wall_cream_sun", "wall_sunset" -> Color(0xFF1F1916)
+            "wall_sakura_tea", "wall_berry" -> Color(0xFF211320)
+            "wall_mint_garden", "wall_mint" -> Color(0xFF112020)
+            else -> Color(0xFF121829)
         }
 
     Column(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(Color(0xFFF7F8FC))
+                .pixelConsoleBackground(PixelConsolePalette.BodyBlack)
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
             modifier = Modifier.fillMaxSize().widthIn(max = 560.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Top bar
             Row(
@@ -153,34 +157,53 @@ fun RoomWardrobeScreen(
                         },
                         modifier = Modifier.testTag("wardrobe_back_btn"),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回房间", tint = Color(0xFF1E2433))
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "返回房间",
+                            tint = PixelConsolePalette.InkWhite,
+                        )
                     }
-                    Text(
-                        text = "衣帽间",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1E2433),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+                    Column {
+                        Text(
+                            text = "像素衣帽间",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Black,
+                            color = PixelConsolePalette.InkWhite,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Text(
+                            text = "WARDROBE // GEAR DECK",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PixelConsolePalette.PixelBlue,
+                        )
+                    }
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE5E9F2)),
+                    shape = RoundedCornerShape(8.dp),
+                    color = PixelConsolePalette.PanelDark,
+                    border = BorderStroke(1.5.dp, PixelConsolePalette.PixelYellow),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Icon(Icons.Filled.Star, contentDescription = "星星糖", tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Filled.Star,
+                            contentDescription = "星星糖",
+                            tint = PixelConsolePalette.PixelYellow,
+                            modifier = Modifier.size(16.dp),
+                        )
                         Text(
                             text = "${room.starCount}",
+                            fontFamily = FontFamily.Monospace,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1E2433),
+                            fontWeight = FontWeight.Black,
+                            color = PixelConsolePalette.InkWhite,
                             maxLines = 1,
                             softWrap = false,
                         )
@@ -188,14 +211,16 @@ fun RoomWardrobeScreen(
                 }
             }
 
-            // Upper Half: Real Singing/Chibi Live Preview Stage (NO geometric placeholder!)
+            PixelTriColorBar(heightDp = 3.dp)
+
+            // Upper Half: Real Singing/Chibi Live Preview Stage
             Surface(
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = backdropTint,
-                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                border = BorderStroke(2.dp, PixelConsolePalette.PixelBlue),
                 modifier = Modifier.fillMaxWidth().weight(0.95f),
             ) {
-                Box(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+                Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                     // Role quick switcher strip at top of preview
                     Row(
                         modifier = Modifier.align(Alignment.TopCenter),
@@ -204,13 +229,17 @@ fun RoomWardrobeScreen(
                         GameRegistry.ocCharacters.forEach { ch ->
                             val active = room.activeOcId == ch.id
                             Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (active) Color(0xFF1E2433) else Color.White.copy(alpha = 0.92f),
-                                border = if (active) null else BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (active) PixelConsolePalette.PixelBlue else PixelConsolePalette.PanelDark.copy(alpha = 0.94f),
+                                border =
+                                    BorderStroke(
+                                        1.5.dp,
+                                        if (active) PixelConsolePalette.PixelBlue else PixelConsolePalette.HairlineDark,
+                                    ),
                                 modifier =
                                     Modifier
                                         .defaultMinSize(minHeight = 48.dp)
-                                        .clip(RoundedCornerShape(999.dp))
+                                        .clip(RoundedCornerShape(8.dp))
                                         .clickable {
                                             onPlayJellyClick()
                                             onUpdateRoom { it.copy(activeOcId = ch.id, ocName = ch.name) }
@@ -223,8 +252,8 @@ fun RoomWardrobeScreen(
                                     Text(
                                         text = ch.name,
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (active) Color.White else Color(0xFF647087),
+                                        fontWeight = FontWeight.Black,
+                                        color = if (active) PixelConsolePalette.BodyBlack else PixelConsolePalette.InkWhite,
                                         maxLines = 1,
                                         softWrap = false,
                                     )
@@ -233,13 +262,21 @@ fun RoomWardrobeScreen(
                         }
                     }
 
+                    // Soft lit CRT stage disc so dark hair & suits pop cleanly against dark chassis
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFF232C44),
+                        border = BorderStroke(1.5.dp, PixelConsolePalette.HairlineDark),
+                        modifier = Modifier.size(188.dp).align(Alignment.Center).padding(top = 12.dp),
+                    ) {}
+
                     // Live real sprite character with layered bouncy beast ears
                     Canvas(
                         modifier =
                             Modifier
                                 .size(196.dp)
                                 .align(Alignment.Center)
-                                .padding(top = 24.dp),
+                                .padding(top = 20.dp),
                     ) {
                         drawIntoCanvas { canvas ->
                             val drawn =
@@ -282,15 +319,16 @@ fun RoomWardrobeScreen(
                     val earItem = GameRegistry.roomOutfitCatalog.find { it.id == room.earStyleId }
                     val accItem = GameRegistry.roomOutfitCatalog.find { it.id == room.outfit.accessoryId }
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color.White.copy(alpha = 0.92f),
+                        shape = RoundedCornerShape(8.dp),
+                        color = PixelConsolePalette.ConsoleMatte.copy(alpha = 0.94f),
+                        border = BorderStroke(1.2.dp, PixelConsolePalette.PixelYellow),
                         modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
                         Text(
                             text = "${room.ocName} · ${earItem?.label ?: "无兽耳"} · ${accItem?.label ?: "默认"}",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF1E2433),
+                            fontWeight = FontWeight.Bold,
+                            color = PixelConsolePalette.InkWhite,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -307,13 +345,17 @@ fun RoomWardrobeScreen(
                 WardrobeSlotTab.entries.forEach { tab ->
                     val selected = selectedTab == tab
                     Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (selected) Color(0xFF1E2433) else Color.White,
-                        border = if (selected) null else BorderStroke(1.dp, Color(0xFFE5E9F2)),
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (selected) PixelConsolePalette.PixelRed else PixelConsolePalette.PanelDark,
+                        border =
+                            BorderStroke(
+                                1.5.dp,
+                                if (selected) PixelConsolePalette.PixelRed else PixelConsolePalette.HairlineDark,
+                            ),
                         modifier =
                             Modifier
                                 .defaultMinSize(minHeight = 48.dp)
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     onPlayJellyClick()
                                     selectedTab = tab
@@ -326,8 +368,8 @@ fun RoomWardrobeScreen(
                             Text(
                                 text = tab.label,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (selected) Color.White else Color(0xFF647087),
+                                fontWeight = FontWeight.Black,
+                                color = if (selected) PixelConsolePalette.InkWhite else PixelConsolePalette.InkMuted,
                                 maxLines = 1,
                                 softWrap = false,
                             )
@@ -412,13 +454,17 @@ private fun WardrobeItemCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (equipped) Color(0xFFFFF8DC) else Color.White,
-        border = BorderStroke(if (equipped) 1.5.dp else 1.dp, if (equipped) Color(0xFFE5BA30) else Color(0xFFE5E9F2)),
+        shape = RoundedCornerShape(10.dp),
+        color = if (equipped) PixelConsolePalette.PanelElevated else PixelConsolePalette.PanelDark,
+        border =
+            BorderStroke(
+                if (equipped) 2.dp else 1.5.dp,
+                if (equipped) PixelConsolePalette.PixelYellow else PixelConsolePalette.HairlineDark,
+            ),
         modifier =
             modifier
                 .defaultMinSize(minHeight = 68.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(10.dp))
                 .clickable(onClick = onClick)
                 .testTag("wardrobe_item_${item.id}"),
     ) {
@@ -432,7 +478,7 @@ private fun WardrobeItemCard(
                     Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(Color(item.colorHex).copy(alpha = 0.22f)),
+                        .background(Color(item.colorHex).copy(alpha = 0.28f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(text = item.emoji, fontSize = 18.sp)
@@ -441,8 +487,8 @@ private fun WardrobeItemCard(
                 Text(
                     text = item.label,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1E2433),
+                    fontWeight = FontWeight.Black,
+                    color = PixelConsolePalette.InkWhite,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -454,12 +500,12 @@ private fun WardrobeItemCard(
                             else -> "★ ${item.priceStars} 解锁"
                         },
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     color =
                         when {
-                            equipped -> Color(0xFFD97706)
-                            owned -> Color(0xFF10B981)
-                            else -> Color(0xFF647087)
+                            equipped -> PixelConsolePalette.PixelYellow
+                            owned -> PixelConsolePalette.PixelGreen
+                            else -> PixelConsolePalette.PixelBlue
                         },
                     maxLines = 1,
                     softWrap = false,

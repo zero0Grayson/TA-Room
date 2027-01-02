@@ -8,6 +8,9 @@ import android.media.AudioManager
 import android.media.audiofx.Visualizer
 import android.os.Build
 import android.os.SystemClock
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -609,7 +612,11 @@ object SharedLipSyncHub {
         timeSec: Float,
         sensitivity: Float,
         syncWithMusic: Boolean,
+        useMicLipSync: Boolean = false,
     ): MusicLipSyncMonitor.LipSyncSample {
+        if (useMicLipSync) {
+            return MicrophoneLipSyncEngine.sample(sensitivity)
+        }
         if (!syncWithMusic) {
             return MusicLipSyncMonitor.LipSyncSample(VowelShape.CLOSED, 0f, musicDetected = false, usingFft = false)
         }
@@ -689,14 +696,44 @@ fun SingingPetOverlay(
     val currentSettings by rememberUpdatedState(settings)
     val currentAppearance by rememberUpdatedState(OcAppearanceSpec.fromOcId(activeOcId, outfit))
 
+    var pendingMicRoleId by remember { mutableStateOf<String?>(null) }
+    val micPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val targetRole = pendingMicRoleId
+            pendingMicRoleId = null
+            if (granted && targetRole != null && onUpdateSettings != null) {
+                onUpdateSettings { s ->
+                    s.updateRole(targetRole) { it.copy(useMicLipSync = true, syncWithMusic = false) }
+                }
+                Toast.makeText(context, "已开启麦克风对口型（已自动关闭音乐对口型）", Toast.LENGTH_SHORT).show()
+            } else if (!granted) {
+                Toast.makeText(context, "需要麦克风权限才能说话张嘴", Toast.LENGTH_SHORT).show()
+            }
+        }
+
     DisposableEffect(context) {
         SharedLipSyncHub.acquire(context)
-        onDispose { SharedLipSyncHub.release() }
+        onDispose {
+            SharedLipSyncHub.release()
+            MicrophoneLipSyncEngine.stop()
+        }
     }
 
-    // Pause Visualizer hardware capture automatically when zero active roles want lip-sync
+    val needsMic =
+        remember(activeRoles, settings.perRoleConfigs) {
+            settings.anyRoleNeedsMic(activeRoles)
+        }
+    LaunchedEffect(needsMic) {
+        if (needsMic) {
+            MicrophoneLipSyncEngine.start(context)
+        } else {
+            MicrophoneLipSyncEngine.stop()
+        }
+    }
+
+    // Pause Visualizer hardware capture automatically when zero active roles want music lip-sync
     LaunchedEffect(activeRoles, settings.perRoleConfigs, settings.syncWithMusic) {
-        val needed = settings.anyRoleNeedsLipSync(activeRoles)
+        val needed = activeRoles.any { val rc = settings.configFor(it); rc.syncWithMusic && !rc.useMicLipSync }
         SharedLipSyncHub.setCaptureEnabled(needed)
         if (needed) SharedLipSyncHub.tryAttachVisualizer()
     }
@@ -760,10 +797,11 @@ fun SingingPetOverlay(
                     val anyDragged = activeRoles.any { simMap[it]?.isDragged == true }
                     val anyWander = activeRoles.any { curSettings.configFor(it).autoWander }
                     val anyBounce = activeRoles.any { curSettings.configFor(it).bounceStrength > 0.005f }
+                    val anyMic = activeRoles.any { curSettings.configFor(it).useMicLipSync }
                     val targetIntervalNs =
                         when {
                             anyDragged -> 16_000_000L
-                            lastMusicDetected || anyWander -> 33_000_000L
+                            lastMusicDetected || anyMic || anyWander -> 33_000_000L
                             anyBounce -> 64_000_000L
                             else -> 140_000_000L
                         }
@@ -799,11 +837,19 @@ fun SingingPetOverlay(
                                 ).also { perRoleSettingsCache[roleId] = roleCfg to it }
                             }
                         val sample =
-                            if (roleCfg.syncWithMusic) {
+                            if (roleCfg.useMicLipSync) {
+                                SharedLipSyncHub.sample(
+                                    timeSec = timeSec,
+                                    sensitivity = roleCfg.sensitivity,
+                                    syncWithMusic = false,
+                                    useMicLipSync = true,
+                                ).also { if (it.musicDetected) sawMusic = true }
+                            } else if (roleCfg.syncWithMusic) {
                                 SharedLipSyncHub.sample(
                                     timeSec = timeSec,
                                     sensitivity = roleCfg.sensitivity,
                                     syncWithMusic = true,
+                                    useMicLipSync = false,
                                 ).also { if (it.musicDetected) sawMusic = true }
                             } else {
                                 silentSample
@@ -976,23 +1022,54 @@ fun SingingPetOverlay(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             TactileLabelButton(
-                                text = if (selectedCfg.syncWithMusic) "对口型: 开" else "对口型: 关",
+                                text = if (selectedCfg.syncWithMusic) "唱歌:开" else "唱歌:关",
                                 containerColor = if (selectedCfg.syncWithMusic) StyleA.HeaderLemon else Color(0xFFF3F4F6),
                                 contentColor = StyleC.Black,
+                                fontSizeSp = 11f,
                                 onClick = {
                                     onUpdateSettings { s ->
-                                        s.updateRole(effectiveMenuRoleId) { it.copy(syncWithMusic = !it.syncWithMusic) }
+                                        val nextSync = !selectedCfg.syncWithMusic
+                                        s.updateRole(effectiveMenuRoleId) {
+                                            it.copy(
+                                                syncWithMusic = nextSync,
+                                                useMicLipSync = if (nextSync) false else it.useMicLipSync,
+                                            )
+                                        }
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
                             )
                             TactileLabelButton(
-                                text = if (selectedCfg.autoWander) "散步: 开" else "散步: 关",
+                                text = if (selectedCfg.useMicLipSync) "麦:开" else "麦:关",
+                                containerColor = if (selectedCfg.useMicLipSync) StyleA.HeaderSky else Color(0xFFF3F4F6),
+                                contentColor = StyleC.Black,
+                                fontSizeSp = 11f,
+                                onClick = {
+                                    if (selectedCfg.useMicLipSync) {
+                                        onUpdateSettings { s ->
+                                            s.updateRole(effectiveMenuRoleId) { it.copy(useMicLipSync = false) }
+                                        }
+                                    } else if (MicrophoneLipSyncEngine.hasRecordPermission(context)) {
+                                        onUpdateSettings { s ->
+                                            s.updateRole(effectiveMenuRoleId) {
+                                                it.copy(useMicLipSync = true, syncWithMusic = false)
+                                            }
+                                        }
+                                    } else {
+                                        pendingMicRoleId = effectiveMenuRoleId
+                                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            TactileLabelButton(
+                                text = if (selectedCfg.autoWander) "散步:开" else "散步:关",
                                 containerColor = if (selectedCfg.autoWander) StyleC.AcidGreen else Color(0xFFF3F4F6),
                                 contentColor = StyleC.Black,
+                                fontSizeSp = 11f,
                                 onClick = {
                                     onUpdateSettings { s ->
                                         s.updateRole(effectiveMenuRoleId) { it.copy(autoWander = !it.autoWander) }

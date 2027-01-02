@@ -3,7 +3,6 @@ package com.aistudio.occollection.ui.ocroom
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Checkroom
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fastfood
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
@@ -33,8 +33,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -53,15 +55,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.occollection.core.juice.BrutalSkewTag
-import com.aistudio.occollection.core.juice.JournalNoteCard
-import com.aistudio.occollection.core.juice.RetroWindowPanel
-import com.aistudio.occollection.core.juice.StyleA
-import com.aistudio.occollection.core.juice.StyleB
-import com.aistudio.occollection.core.juice.StyleC
-import com.aistudio.occollection.core.juice.StyleE
+import com.aistudio.occollection.core.juice.PixelConsolePalette
+import com.aistudio.occollection.core.juice.PixelConsolePanel
 import com.aistudio.occollection.core.juice.TactileButton
 import com.aistudio.occollection.core.juice.TactileLabelButton
-import com.aistudio.occollection.core.juice.hardShadow
 import com.aistudio.occollection.core.model.FavoriteType
 import com.aistudio.occollection.core.model.OcRoomState
 import com.aistudio.occollection.core.registry.GameRegistry
@@ -97,16 +94,10 @@ fun OcLobbyBottomSheets(
                 containerColor = Color.Transparent,
                 dragHandle = null,
             ) {
-                RetroWindowPanel(
-                    windowTitle = "CARE_CHAT.EXE · ${room.ocName}",
-                    headerColor = StyleA.HeaderPink,
-                    bodyColor = StyleA.WindowBody,
-                    borderColor = StyleC.Black,
+                PixelConsoleSheetFrame(
+                    title = "CARE_CHAT.EXE · ${room.ocName}",
+                    borderColor = PixelConsolePalette.PixelBlue,
                     onCloseClick = onDismiss,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Column(
                         modifier =
@@ -119,17 +110,16 @@ fun OcLobbyBottomSheets(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .hardShadow(2.dp, 3.dp, StyleC.Black, 6.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(StyleA.BgSky)
-                                    .border(2.dp, StyleC.Black, RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(PixelConsolePalette.PanelElevated)
+                                    .border(1.5.dp, PixelConsolePalette.PixelBlue, RoundedCornerShape(8.dp))
                                     .padding(12.dp),
                         ) {
                             Text(
                                 text = "「$currentDialogue」",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Black,
-                                color = StyleA.Ink,
+                                color = PixelConsolePalette.InkWhite,
                             )
                         }
 
@@ -138,7 +128,7 @@ fun OcLobbyBottomSheets(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
                             fontSize = 12.sp,
-                            color = StyleA.Ink,
+                            color = PixelConsolePalette.PixelYellow,
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -146,11 +136,12 @@ fun OcLobbyBottomSheets(
                         ) {
                             val foods =
                                 listOf(
-                                    Triple("🐟 小鱼干", "+8 好感", StyleE.HeroYellow),
-                                    Triple("🍓 莓果布丁", "+6 心情", StyleA.HeaderPink),
-                                    Triple("🥛 温牛奶", "+10 饱食", StyleA.HeaderSky),
+                                    Triple("🐟 小鱼干", "+8 好感", PixelConsolePalette.PixelYellow),
+                                    Triple("🍓 莓果布丁", "+6 心情", PixelConsolePalette.PixelRed),
+                                    Triple("🥛 温牛奶", "+10 饱食", PixelConsolePalette.PixelBlue),
                                 )
                             foods.forEachIndexed { idx, (label, bonus, tint) ->
+                                val fg = if (idx == 1) PixelConsolePalette.InkWhite else PixelConsolePalette.BodyBlack
                                 TactileButton(
                                     onClick = {
                                         onPlayJellyClick()
@@ -171,15 +162,18 @@ fun OcLobbyBottomSheets(
                                         onDismiss()
                                     },
                                     containerColor = tint,
+                                    contentColor = fg,
+                                    borderColor = PixelConsolePalette.PureBlack,
+                                    shadowColor = PixelConsolePalette.PureBlack,
                                     cornerRadius = 8.dp,
                                     shadowOffset = 3.dp,
                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(Icons.Filled.Fastfood, contentDescription = null, modifier = Modifier.size(16.dp), tint = StyleC.Black)
-                                        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Black, color = StyleC.Black, maxLines = 1)
-                                        Text(bonus, fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = StyleC.Black)
+                                        Icon(Icons.Filled.Fastfood, contentDescription = null, modifier = Modifier.size(16.dp), tint = fg)
+                                        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Black, color = fg, maxLines = 1)
+                                        Text(bonus, fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = fg)
                                     }
                                 }
                             }
@@ -190,14 +184,14 @@ fun OcLobbyBottomSheets(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
                             fontSize = 12.sp,
-                            color = StyleA.Ink,
+                            color = PixelConsolePalette.PixelBlue,
                         )
                         val chatPrompts =
                             listOf(
                                 "今天夜巡顺利吗？" to "今晚风很舒服，陪你打完这局就出发！",
                                 "摸摸黑炭小猫" to "呼噜噜~ 它把尾巴翘起来蹭你了。",
                                 "夸你今天超帅！" to "哼哼，被你看穿了？好感度暴涨！",
-                                "一起听首歌唱歌吧" to "把音乐打开，我的歌唱桌宠会跟着唱 AEIOU！",
+                                "一起听首歌唱歌吧" to "把音乐或麦克风打开，唱歌桌宠会跟着唱 AEIOU！",
                             )
                         chatPrompts.forEach { (prompt, reply) ->
                             TactileButton(
@@ -209,10 +203,13 @@ fun OcLobbyBottomSheets(
                                             mood = (it.mood + 5).coerceAtMost(100),
                                         )
                                     }
-                                    onTriggerReaction(reply, "+3 ♥", StyleE.CandyPink)
+                                    onTriggerReaction(reply, "+3 ♥", PixelConsolePalette.PixelRed)
                                     onDismiss()
                                 },
-                                containerColor = Color.White,
+                                containerColor = PixelConsolePalette.PanelDark,
+                                contentColor = PixelConsolePalette.InkWhite,
+                                borderColor = PixelConsolePalette.HairlineDark,
+                                shadowColor = PixelConsolePalette.PureBlack,
                                 cornerRadius = 6.dp,
                                 shadowOffset = 2.dp,
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -222,7 +219,7 @@ fun OcLobbyBottomSheets(
                                     text = "▸ $prompt",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = StyleA.Ink,
+                                    color = PixelConsolePalette.InkWhite,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -241,16 +238,10 @@ fun OcLobbyBottomSheets(
                 containerColor = Color.Transparent,
                 dragHandle = null,
             ) {
-                RetroWindowPanel(
-                    windowTitle = if (subTab == 2) "DIARY_ALBUM.LOG" else "CLOSET_SYNC.OS",
-                    headerColor = if (subTab == 2) StyleB.TaroLavender else StyleA.HeaderSky,
-                    bodyColor = if (subTab == 2) StyleB.PaperWhite else StyleA.WindowBody,
-                    borderColor = StyleC.Black,
+                PixelConsoleSheetFrame(
+                    title = if (subTab == 2) "DIARY_ALBUM.LOG" else "CLOSET_SYNC.OS",
+                    borderColor = PixelConsolePalette.PixelYellow,
                     onCloseClick = onDismiss,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Column(
                         modifier =
@@ -265,13 +256,16 @@ fun OcLobbyBottomSheets(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             listOf("👗 换装", "🏠 主题", "📔 相册").forEachIndexed { idx, label ->
+                                val active = subTab == idx
                                 TactileLabelButton(
                                     text = label,
                                     onClick = {
                                         onPlayJellyClick()
                                         subTab = idx
                                     },
-                                    containerColor = if (subTab == idx) StyleE.HeroYellow else StyleB.BgMist,
+                                    containerColor = if (active) PixelConsolePalette.PixelYellow else PixelConsolePalette.PanelDark,
+                                    contentColor = if (active) PixelConsolePalette.BodyBlack else PixelConsolePalette.InkWhite,
+                                    borderColor = if (active) PixelConsolePalette.PixelYellow else PixelConsolePalette.HairlineDark,
                                     cornerRadius = 6.dp,
                                     shadowOffset = 2.dp,
                                     fontSizeSp = 12f,
@@ -282,7 +276,12 @@ fun OcLobbyBottomSheets(
 
                         when (subTab) {
                             0 -> {
-                                Text("切换 OC（桌面歌唱桌宠实时同步）", fontSize = 12.sp, fontWeight = FontWeight.Black, color = StyleA.Ink)
+                                Text(
+                                    "切换 OC（桌面歌唱桌宠实时同步）",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = PixelConsolePalette.PixelBlue,
+                                )
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     GameRegistry.ocCharacters.forEach { oc ->
                                         StyledChip(
@@ -291,7 +290,7 @@ fun OcLobbyBottomSheets(
                                             onClick = {
                                                 onPlayJellyClick()
                                                 onUpdateRoom { it.copy(activeOcId = oc.id, ocName = oc.name.substringBefore(" · ")) }
-                                                onTriggerReaction("切换到「${oc.name}」啦！", "SYNC!", StyleE.CandySky)
+                                                onTriggerReaction("切换到「${oc.name}」啦！", "SYNC!", PixelConsolePalette.PixelBlue)
                                             },
                                         )
                                     }
@@ -304,7 +303,7 @@ fun OcLobbyBottomSheets(
                                     onSelect = { id, label ->
                                         onPlayJellyClick()
                                         onUpdateRoom { it.copy(outfit = it.outfit.copy(hairId = id)) }
-                                        onTriggerReaction("换上「$label」！", "✨", StyleE.HeroYellow)
+                                        onTriggerReaction("换上「$label」！", "✨", PixelConsolePalette.PixelYellow)
                                     },
                                 )
                                 OutfitRow(
@@ -314,7 +313,7 @@ fun OcLobbyBottomSheets(
                                     onSelect = { id, label ->
                                         onPlayJellyClick()
                                         onUpdateRoom { it.copy(outfit = it.outfit.copy(topId = id)) }
-                                        onTriggerReaction("换上「$label」！", "DRESS!", StyleE.CandyPink)
+                                        onTriggerReaction("换上「$label」！", "DRESS!", PixelConsolePalette.PixelRed)
                                     },
                                 )
                                 OutfitRow(
@@ -342,14 +341,16 @@ fun OcLobbyBottomSheets(
                                     onSelect = { id, label ->
                                         onPlayJellyClick()
                                         onUpdateRoom { it.copy(outfit = it.outfit.copy(accessoryId = id)) }
-                                        onTriggerReaction("戴上「$label」！", "CUTE!", StyleE.CandyMint)
+                                        onTriggerReaction("戴上「$label」！", "CUTE!", PixelConsolePalette.PixelGreen)
                                     },
                                 )
 
                                 TactileLabelButton(
                                     text = "收藏这套穿搭",
                                     icon = Icons.Filled.Checkroom,
-                                    containerColor = StyleA.HeaderPink,
+                                    containerColor = PixelConsolePalette.PixelRed,
+                                    contentColor = PixelConsolePalette.InkWhite,
+                                    borderColor = PixelConsolePalette.PureBlack,
                                     onClick = {
                                         onPlayJellyClick()
                                         onToggleFavorite(
@@ -358,7 +359,7 @@ fun OcLobbyBottomSheets(
                                             "${room.ocName} · 定制穿搭",
                                             "${room.outfit.hairId} · ${room.outfit.topId} · ${room.outfit.accessoryId}",
                                         )
-                                        onTriggerReaction("穿搭已存入图鉴收藏夹！", "SAVED!", StyleE.HeroYellow)
+                                        onTriggerReaction("穿搭已存入图鉴收藏夹！", "SAVED!", PixelConsolePalette.PixelYellow)
                                         onDismiss()
                                     },
                                     modifier = Modifier.fillMaxWidth(),
@@ -366,7 +367,12 @@ fun OcLobbyBottomSheets(
                             }
 
                             1 -> {
-                                Text("切换背景氛围色", fontSize = 12.sp, fontWeight = FontWeight.Black, color = StyleA.Ink)
+                                Text(
+                                    "切换背景氛围色",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = PixelConsolePalette.PixelBlue,
+                                )
                                 val themes =
                                     listOf(
                                         "wall_night_city" to "哥谭月夜",
@@ -382,7 +388,7 @@ fun OcLobbyBottomSheets(
                                             onClick = {
                                                 onPlayJellyClick()
                                                 onUpdateRoom { it.copy(wallpaperId = id) }
-                                                onTriggerReaction("小屋换成「$label」风格啦！", "THEME!", StyleE.CandySky)
+                                                onTriggerReaction("小屋换成「$label」风格啦！", "THEME!", PixelConsolePalette.PixelBlue)
                                             },
                                         )
                                     }
@@ -390,7 +396,9 @@ fun OcLobbyBottomSheets(
                                 TactileLabelButton(
                                     text = "收藏当前房间搭配",
                                     icon = Icons.Filled.Home,
-                                    containerColor = StyleA.HeaderMint,
+                                    containerColor = PixelConsolePalette.PixelBlue,
+                                    contentColor = PixelConsolePalette.BodyBlack,
+                                    borderColor = PixelConsolePalette.PureBlack,
                                     onClick = {
                                         onPlayJellyClick()
                                         onToggleFavorite(
@@ -409,7 +417,9 @@ fun OcLobbyBottomSheets(
                                 TactileLabelButton(
                                     text = "拍摄一张立拍得手账快照",
                                     icon = Icons.Filled.CameraAlt,
-                                    containerColor = StyleB.TapeYellow,
+                                    containerColor = PixelConsolePalette.PixelYellow,
+                                    contentColor = PixelConsolePalette.BodyBlack,
+                                    borderColor = PixelConsolePalette.PureBlack,
                                     onClick = {
                                         onPlayJellyClick()
                                         val note = "${room.ocName} · 房间时刻 · Lv.${room.level} · 好感 ${room.affinity}"
@@ -420,14 +430,14 @@ fun OcLobbyBottomSheets(
                                             "房间快照",
                                             note,
                                         )
-                                        onTriggerReaction("咔嚓！已贴进你的像素手账！", "SNAP!", StyleE.HeroYellow)
+                                        onTriggerReaction("咔嚓！已贴进你的像素手账！", "SNAP!", PixelConsolePalette.PixelYellow)
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 room.albumNotes.forEachIndexed { idx, note ->
-                                    JournalNoteCard(
-                                        bgColor = if (idx % 2 == 0) StyleB.PaperWhite else StyleB.MintNote,
-                                        tapeColor = if (idx % 2 == 0) StyleB.TapeYellow else null,
+                                    PixelConsolePanel(
+                                        borderColor = if (idx % 2 == 0) PixelConsolePalette.PixelBlue else PixelConsolePalette.PixelRed,
+                                        bodyColor = PixelConsolePalette.PanelDark,
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
                                         Text(
@@ -435,7 +445,7 @@ fun OcLobbyBottomSheets(
                                             fontFamily = FontFamily.Monospace,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = StyleB.InkSlate,
+                                            color = PixelConsolePalette.InkWhite,
                                         )
                                     }
                                 }
@@ -454,16 +464,10 @@ fun OcLobbyBottomSheets(
                 containerColor = Color.Transparent,
                 dragHandle = null,
             ) {
-                RetroWindowPanel(
-                    windowTitle = "ARCADE_HUB.EXE · 26/26",
-                    headerColor = StyleE.HeroYellow,
-                    bodyColor = StyleC.BgCream,
-                    borderColor = StyleC.Black,
+                PixelConsoleSheetFrame(
+                    title = "ARCADE_HUB.EXE · 26/26",
+                    borderColor = PixelConsolePalette.PixelRed,
                     onCloseClick = onDismiss,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -474,12 +478,16 @@ fun OcLobbyBottomSheets(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            BrutalSkewTag("HOT GAMES // 26 PLAYABLE", bgColor = StyleC.AcidGreen)
+                            BrutalSkewTag(
+                                "HOT GAMES // 26 PLAYABLE",
+                                bgColor = PixelConsolePalette.PixelYellow,
+                                textColor = PixelConsolePalette.BodyBlack,
+                            )
                             TextButton(onClick = {
                                 onDismiss()
                                 onOpenArcade()
                             }) {
-                                Text("完整游戏厅 >", fontWeight = FontWeight.Black, color = StyleC.Black)
+                                Text("完整游戏厅 >", fontWeight = FontWeight.Black, color = PixelConsolePalette.PixelBlue)
                             }
                         }
 
@@ -498,7 +506,10 @@ fun OcLobbyBottomSheets(
                                         onDismiss()
                                         onOpenGame(game.id)
                                     },
-                                    containerColor = Color.White,
+                                    containerColor = PixelConsolePalette.PanelDark,
+                                    contentColor = PixelConsolePalette.InkWhite,
+                                    borderColor = PixelConsolePalette.HairlineDark,
+                                    shadowColor = PixelConsolePalette.PureBlack,
                                     cornerRadius = 6.dp,
                                     shadowOffset = 3.dp,
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
@@ -514,7 +525,7 @@ fun OcLobbyBottomSheets(
                                                 Modifier
                                                     .size(36.dp)
                                                     .background(Color(game.accentColorHex), RoundedCornerShape(4.dp))
-                                                    .border(2.dp, StyleC.Black, RoundedCornerShape(4.dp)),
+                                                    .border(1.5.dp, PixelConsolePalette.PureBlack, RoundedCornerShape(4.dp)),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
@@ -522,15 +533,15 @@ fun OcLobbyBottomSheets(
                                                 fontFamily = FontFamily.Monospace,
                                                 fontWeight = FontWeight.Black,
                                                 fontSize = 13.sp,
-                                                color = StyleC.Black,
+                                                color = PixelConsolePalette.BodyBlack,
                                             )
                                         }
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(game.title, fontSize = 14.sp, fontWeight = FontWeight.Black, color = StyleC.Black)
+                                            Text(game.title, fontSize = 14.sp, fontWeight = FontWeight.Black, color = PixelConsolePalette.InkWhite)
                                             Text(
                                                 game.shortDescription,
                                                 fontSize = 11.sp,
-                                                color = StyleA.InkSub,
+                                                color = PixelConsolePalette.InkMuted,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
@@ -538,11 +549,16 @@ fun OcLobbyBottomSheets(
                                         Box(
                                             modifier =
                                                 Modifier
-                                                    .background(StyleE.HeroYellow, RoundedCornerShape(4.dp))
-                                                    .border(1.5.dp, StyleC.Black, RoundedCornerShape(4.dp))
+                                                    .background(PixelConsolePalette.PixelYellow, RoundedCornerShape(4.dp))
+                                                    .border(1.5.dp, PixelConsolePalette.PureBlack, RoundedCornerShape(4.dp))
                                                     .padding(horizontal = 6.dp, vertical = 4.dp),
                                         ) {
-                                            Icon(Icons.Filled.PlayArrow, contentDescription = "游玩", tint = StyleC.Black, modifier = Modifier.size(16.dp))
+                                            Icon(
+                                                Icons.Filled.PlayArrow,
+                                                contentDescription = "游玩",
+                                                tint = PixelConsolePalette.BodyBlack,
+                                                modifier = Modifier.size(16.dp),
+                                            )
                                         }
                                     }
                                 }
@@ -556,6 +572,47 @@ fun OcLobbyBottomSheets(
     }
 }
 
+@Composable
+private fun PixelConsoleSheetFrame(
+    title: String,
+    borderColor: Color,
+    onCloseClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    PixelConsolePanel(
+        borderColor = borderColor,
+        bodyColor = PixelConsolePalette.ConsoleMatte,
+        cornerRadius = 10.dp,
+        shadowOffset = 4.dp,
+        showTriColorTrim = true,
+        contentPadding = PaddingValues(14.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "★ $title",
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 12.sp,
+                    color = PixelConsolePalette.InkWhite,
+                )
+                IconButton(onClick = onCloseClick) {
+                    Icon(Icons.Filled.Close, contentDescription = "关闭", tint = PixelConsolePalette.InkMuted)
+                }
+            }
+            content()
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OutfitRow(
@@ -565,7 +622,13 @@ private fun OutfitRow(
     onSelect: (String, String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, fontSize = 11.sp, color = StyleA.Ink)
+        Text(
+            title,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Black,
+            fontSize = 11.sp,
+            color = PixelConsolePalette.PixelYellow,
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             options.forEach { (id, label) ->
                 StyledChip(selected = selectedId == id, label = label, onClick = { onSelect(id, label) })
@@ -588,16 +651,20 @@ private fun StyledChip(
                 label,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = StyleC.Black,
+                color = if (selected) PixelConsolePalette.BodyBlack else PixelConsolePalette.InkWhite,
             )
         },
         shape = RoundedCornerShape(6.dp),
         colors =
             FilterChipDefaults.filterChipColors(
-                selectedContainerColor = StyleE.HeroYellow,
-                containerColor = Color.White,
+                selectedContainerColor = PixelConsolePalette.PixelYellow,
+                containerColor = PixelConsolePalette.PanelDark,
             ),
-        border = BorderStroke(1.8.dp, StyleC.Black),
+        border =
+            BorderStroke(
+                1.5.dp,
+                if (selected) PixelConsolePalette.PixelYellow else PixelConsolePalette.PixelBlue,
+            ),
         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
     )
 }
@@ -611,28 +678,38 @@ fun LobbyRenameDialog(
     var text by remember(currentName) { androidx.compose.runtime.mutableStateOf(currentName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = StyleA.WindowBody,
-        title = { Text("修改角色昵称", fontWeight = FontWeight.Black, color = StyleC.Black) },
+        containerColor = PixelConsolePalette.ConsoleMatte,
+        title = { Text("修改角色昵称", fontWeight = FontWeight.Black, color = PixelConsolePalette.InkWhite) },
         text = {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it.take(12) },
                 singleLine = true,
-                placeholder = { Text("角色 1") },
+                placeholder = { Text("角色 1", color = PixelConsolePalette.InkMuted) },
+                colors =
+                    OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = PixelConsolePalette.InkWhite,
+                        unfocusedTextColor = PixelConsolePalette.InkWhite,
+                        focusedBorderColor = PixelConsolePalette.PixelBlue,
+                        unfocusedBorderColor = PixelConsolePalette.HairlineDark,
+                        cursorColor = PixelConsolePalette.PixelYellow,
+                    ),
                 modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = {
             TactileLabelButton(
                 text = "保存",
-                containerColor = StyleE.HeroYellow,
+                containerColor = PixelConsolePalette.PixelYellow,
+                contentColor = PixelConsolePalette.BodyBlack,
+                borderColor = PixelConsolePalette.PureBlack,
                 shadowOffset = 2.dp,
                 onClick = { onSave(text.ifBlank { "角色 1" }) },
                 modifier = Modifier.width(90.dp),
             )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消", color = StyleA.InkSub) }
+            TextButton(onClick = onDismiss) { Text("取消", color = PixelConsolePalette.InkMuted) }
         },
     )
 }
@@ -645,26 +722,46 @@ fun LobbyStarDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = StyleA.WindowBody,
-        title = { Text("⭐ 星星糖 · ${room.starCount}", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, color = StyleC.Black) },
+        containerColor = PixelConsolePalette.ConsoleMatte,
+        title = {
+            Text(
+                "⭐ 星星糖 · ${room.starCount}",
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Black,
+                color = PixelConsolePalette.PixelYellow,
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("每日签到、互动摸头或通关小游戏即可获得星星糖代币。", fontSize = 13.sp, color = StyleA.InkSub)
+                Text(
+                    "每日签到、互动摸头或通关小游戏即可获得星星糖代币。",
+                    fontSize = 13.sp,
+                    color = PixelConsolePalette.InkWhite,
+                )
                 if (!room.dailyCheckInDone) {
                     TactileLabelButton(
                         text = "领取今日打卡 (+5 ⭐)",
                         icon = Icons.Filled.Star,
-                        containerColor = StyleE.HeroYellow,
+                        containerColor = PixelConsolePalette.PixelYellow,
+                        contentColor = PixelConsolePalette.BodyBlack,
+                        borderColor = PixelConsolePalette.PureBlack,
                         onClick = onClaimCheckIn,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
-                    Text("今日已领取过啦~ 明天继续来玩！", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF047857))
+                    Text(
+                        "今日已领取过啦~ 明天继续来玩！",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PixelConsolePalette.PixelGreen,
+                    )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("好的", fontWeight = FontWeight.Black, color = StyleC.Black) }
+            TextButton(onClick = onDismiss) {
+                Text("好的", fontWeight = FontWeight.Black, color = PixelConsolePalette.PixelBlue)
+            }
         },
     )
 }
